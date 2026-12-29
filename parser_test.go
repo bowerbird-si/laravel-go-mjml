@@ -1,0 +1,56 @@
+package mjml
+
+import (
+ "encoding/json"
+ "errors"
+ "io/fs"
+ "os"
+ "reflect"
+ "strings"
+ "testing"
+)
+
+func TestValidation(t *testing.T){
+ src:="<mjml><mj-body>\n"+`<mj-text foo="v" color="zz" width="1">hello</mj-text></mj-body></mjml>`
+ data,err:=os.ReadFile("testdata/issues.json");if err!=nil{t.Fatal(err)}
+ var want []Diagnostic;if err=json.Unmarshal(data,&want);err!=nil{t.Fatal(err)}
+ for _,level:=range []string{"","soft","strict","skip"}{
+ _,got,err:=Parse(src,Options{ValidationLevel:level})
+ if level=="skip"{if err!=nil||len(got)!=0{t.Fatal(got,err)};continue}
+ if (level=="strict")!=errors.As(err,new(*ValidationError))||!reflect.DeepEqual(got,want){t.Fatal(got,err)}
+ }
+}
+
+func TestIncludes(t *testing.T){
+ src:=`<mjml><mj-body><mj-include path="dir/a"/></mj-body></mjml>`
+ o:=Options{Partials:map[string]string{"dir/a":`<mj-include path="../style" type="css" css-inline="inline"/><mj-include path="b" type="html"/>`,"style":"p{}","dir/b":"<b>hi</b>"}}
+ root,_,err:=Parse(src,o);if err!=nil{t.Fatal(err)}
+ if root.child("mj-body").child("mj-raw").Content!="<b>hi</b>"||root.child("mj-head").child("mj-style").Attributes["inline"]!="inline"{t.Fatal(root)}
+ for _,name:=range []string{"../../x","%252e%252e/x","/x","C:/x","\\x"}{
+ _,_,err=Parse(strings.Replace(src,"dir/a",name,1),o);if !errors.Is(err,fs.ErrInvalid){t.Fatal(name,err)}
+ }
+ o.Partials["dir/a"]=`<mj-include path="a"/>`
+ if _,_,err=Parse(src,o);err==nil{t.Fatal("cycle")}
+}
+
+func TestLimits(t *testing.T){
+ src:=`<mjml><mj-body/></mjml>`
+ for _,l:=range []Limits{{MaxInput:len(src)},{MaxDepth:2},{MaxElements:2},{MaxInput:-1}}{
+ if _,_,err:=Parse(src,Options{Limits:l});err!=nil{t.Fatal(err)}
+ }
+ for _,l:=range []Limits{{MaxInput:len(src)-1},{MaxDepth:1},{MaxElements:1}}{
+ if _,_,err:=Parse(src,Options{Limits:l});!errors.Is(err,ErrLimit){t.Fatal(err)}
+ }
+}
+
+func TestLiteral(t *testing.T){
+ root,_,err:=Parse(`<mjml><mj-body><!--x--><mj-text data-X="a&amp;b"> <b>ok</b><!--y--> </mj-text></mj-body></mjml>`,Options{})
+ if err!=nil{t.Fatal(err)}
+ body:=root.child("mj-body");n:=body.child("mj-text")
+ if body.Children[0].Content!="<!--x-->"||n.Content!="<b>ok</b><!--y-->"||n.Attributes["data-X"]!="a&amp;b"{t.Fatal(n)}
+}
+
+func FuzzParse(f *testing.F){
+ f.Add("<mjml><mj-body/></mjml>")
+ f.Fuzz(func(t *testing.T,s string){_,_,_=Parse(s,Options{})})
+}

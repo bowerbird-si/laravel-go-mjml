@@ -25,8 +25,12 @@ import (
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(mjml.Version != "")
-	// Output: true
+	root, issues, err := mjml.Parse("<mjml><mj-body/></mjml>", mjml.Options{})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(root.Tag, len(issues))
+	// Output: mjml 0
 }
 ```
 
@@ -60,7 +64,7 @@ sure, open an issue first.
 
 ## Credits
 
-Built for Laravel for Go.
+Adapted from [MJML 5.4.1](https://github.com/mjmlio/mjml/tree/v5.4.1). See [NOTICE](NOTICE).
 
 ## Status and licence
 

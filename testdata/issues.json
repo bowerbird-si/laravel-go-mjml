@@ -1,0 +1,17 @@
+[
+  {
+    "line": 2,
+    "tagName": "mj-text",
+    "message": "mj-text cannot be used inside mj-body, only inside: mj-attributes, mj-column, mj-hero"
+  },
+  {
+    "line": 2,
+    "tagName": "mj-text",
+    "message": "Attributes foo, width are illegal"
+  },
+  {
+    "line": 2,
+    "tagName": "mj-text",
+    "message": "Attribute color has invalid value: zz for type Color "
+  }
+]

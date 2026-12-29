@@ -8,6 +8,10 @@ import (
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(mjml.Version != "")
-	// Output: true
+	root, issues, err := mjml.Parse("<mjml><mj-body/></mjml>", mjml.Options{})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(root.Tag, len(issues))
+	// Output: mjml 0
 }
