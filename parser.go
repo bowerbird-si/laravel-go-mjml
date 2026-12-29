@@ -236,6 +236,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		}
 	}
 	if root == nil {
+		//lint:ignore ST1005 Keep the exact upstream diagnostic.
 		return nil, errors.New("Parsing failed. Check your mjml.")
 	}
 	if len(css) > 0 {
@@ -327,6 +328,7 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 		return fs.ErrInvalid
 	}
 	if p.active[name] {
+		//lint:ignore ST1005 Keep the exact upstream diagnostic.
 		return fmt.Errorf("Circular inclusion detected on file : %s", name)
 	}
 	content, ok := p.Partials[name]
