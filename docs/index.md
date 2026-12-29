@@ -1,6 +1,6 @@
 # laravel-go-mjml
 
-Parse and validate MJML email templates with the default MJML 5.4.1 component definitions.
+Compile MJML email layouts and content in Go with the MJML 5.4.1 default preset.
 
 | If you want to… | Read |
 | --- | --- |
