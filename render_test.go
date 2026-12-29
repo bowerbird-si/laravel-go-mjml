@@ -20,7 +20,7 @@ func golden(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 	for i, c := range cases {
-		got, err := Compile(c.Source, Options{})
+		got, err := Compile(c.Source, Options{NewID: func() string { return "4444444444444444" }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,3 +65,4 @@ func TestCustomComponent(t *testing.T) {
 		t.Fatal(err, r.Issues)
 	}
 }
+func TestContent(t *testing.T) { golden(t, "content") }

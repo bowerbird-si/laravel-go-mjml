@@ -59,6 +59,7 @@ func (o ordered) list() []string {
 }
 
 type element struct {
+	family string
 	*renderer
 	*Node
 	a                                                 Attributes
@@ -121,6 +122,7 @@ func (e *element) children(width string, wrap func(*element) string) string {
 		if c == nil {
 			continue
 		}
+		e.passAttributes(c)
 		c.index, c.total, c.count, c.width = i, len(e.Children), count, width
 		c.gutter, c.gap, c.direction, c.group = e.gutter, e.gap, e.direction, e.group
 		switch e.Tag {
@@ -165,6 +167,24 @@ func (e *element) render() string {
 		return e.hero()
 	case "mj-group", "mj-column":
 		return e.column()
+	case "mj-text":
+		return e.text()
+	case "mj-image":
+		return e.image()
+	case "mj-divider":
+		return e.divider()
+	case "mj-button":
+		return e.button()
+	case "mj-table":
+		return e.tableContent()
+	case "mj-spacer":
+		return "\n      <div\n        " + attr("style", e.a.style("height")+prop("line-height", e.a["height"])) + "\n      >&#8202;</div>\n    "
+	case "mj-accordion", "mj-accordion-title", "mj-accordion-text", "mj-accordion-element":
+		return e.accordion()
+	case "mj-navbar", "mj-navbar-link":
+		return e.navbar()
+	case "mj-social", "mj-social-element":
+		return e.social()
 	case "mj-raw":
 		return strings.TrimSpace(e.Content)
 	}

@@ -62,6 +62,7 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
+	NewID           func() string
 	PrinterSupport  bool
 	Fonts           []Font
 	ValidationLevel string
