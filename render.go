@@ -185,6 +185,8 @@ func (e *element) render() string {
 		return e.navbar()
 	case "mj-social", "mj-social-element":
 		return e.social()
+	case "mj-carousel":
+		return e.carousel()
 	case "mj-raw":
 		return strings.TrimSpace(e.Content)
 	}
