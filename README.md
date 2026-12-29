@@ -49,7 +49,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/docs/i
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-6 tests · 1 fuzz target (counted by `kit readme`)
+7 tests · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

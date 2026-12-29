@@ -86,3 +86,18 @@ func FuzzParse(f *testing.F) {
 	f.Add("<mjml><mj-body/></mjml>")
 	f.Fuzz(func(t *testing.T, s string) { _, _, _ = Parse(s, Options{}) })
 }
+
+func TestIncludeBounds(t *testing.T) {
+	const src = `<mjml><mj-body><mj-include path="a"/></mj-body></mjml>`
+	o := Options{Partials: map[string]string{"a": `<mj-include path="b"/>`, "b": "<mj-section/>"}}
+	for _, limits := range []Limits{{MaxIncludes: 1}, {MaxIncludeDepth: 1}} {
+		o.Limits = limits
+		if _, _, err := Parse(src, o); !errors.Is(err, ErrLimit) {
+			t.Fatal(err)
+		}
+	}
+	o.Limits = Limits{MaxIncludes: 2, MaxIncludeDepth: 2}
+	if _, _, err := Parse(src, o); err != nil {
+		t.Fatal(err)
+	}
+}
