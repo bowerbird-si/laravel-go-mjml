@@ -2,216 +2,372 @@
 package mjml
 
 import (
- "errors"
- "fmt"
- "io"
- "io/fs"
- "net/url"
- "path"
- "strings"
- "golang.org/x/net/html"
+	"errors"
+	"fmt"
+	"golang.org/x/net/html"
+	"io"
+	"io/fs"
+	"net/url"
+	"path"
+	"strings"
 )
 
 // Attributes maps case-sensitive attribute names to literal values.
 type Attributes map[string]string
 
 // Component describes a tag. Ending tags retain their inner markup verbatim.
-type Component struct{
- Ending bool
- Allowed, Defaults Attributes
- Parents []string
+type Component struct {
+	Ending            bool
+	Allowed, Defaults Attributes
+	Parents           []string
 }
 
 // Node records one parsed element. Order preserves source attribute order.
-type Node struct{
- Tag, Content, File string
- Line int
- Attributes Attributes
- Order []string
- Children []*Node
+type Node struct {
+	Tag, Content, File string
+	Line               int
+	Attributes         Attributes
+	Order              []string
+	Children           []*Node
 }
 
-func(n *Node) child(tag string)*Node{
- for _,c:=range n.Children{if c.Tag==tag{return c}}
- return nil
+func (n *Node) child(tag string) *Node {
+	for _, c := range n.Children {
+		if c.Tag == tag {
+			return c
+		}
+	}
+	return nil
 }
 
 // Limits applies across the document and its includes. Nonpositive values select defaults.
 type Limits struct{ MaxInput, MaxOutput, MaxDepth, MaxElements, MaxIncludes, MaxIncludeDepth int }
 
-func (l Limits) defaults() Limits{
- set:=func(p *int,v int){if *p<=0{*p=v}}
- set(&l.MaxInput,4<<20);set(&l.MaxOutput,32<<20);set(&l.MaxDepth,128);set(&l.MaxElements,50000);set(&l.MaxIncludes,256);set(&l.MaxIncludeDepth,16)
- return l
+func (l Limits) defaults() Limits {
+	set := func(p *int, v int) {
+		if *p <= 0 {
+			*p = v
+		}
+	}
+	set(&l.MaxInput, 4<<20)
+	set(&l.MaxOutput, 32<<20)
+	set(&l.MaxDepth, 128)
+	set(&l.MaxElements, 50000)
+	set(&l.MaxIncludes, 256)
+	set(&l.MaxIncludeDepth, 16)
+	return l
 }
 
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
-type Options struct{
- ValidationLevel string
- DropComments bool
- Partials map[string]string
- Loader func(string)(string,error)
- Preprocessors []func(string)string
- Components map[string]Component
- Limits Limits
+type Options struct {
+	ValidationLevel string
+	DropComments    bool
+	Partials        map[string]string
+	Loader          func(string) (string, error)
+	Preprocessors   []func(string) string
+	Components      map[string]Component
+	Limits          Limits
 }
 
-func(o Options) definition(tag string)(Component,bool){
- if c,ok:=o.Components[tag];ok{return c,true}
- c,ok:=preset[tag];return c,ok
+func (o Options) definition(tag string) (Component, bool) {
+	if c, ok := o.Components[tag]; ok {
+		return c, true
+	}
+	c, ok := preset[tag]
+	return c, ok
 }
 
 // ErrLimit identifies exhausted compilation budgets.
-var ErrLimit=errors.New("MJML limit exceeded")
+var ErrLimit = errors.New("MJML limit exceeded")
 
-type parser struct{
- Options
- active map[string]bool
+type parser struct {
+	Options
+	active map[string]bool
 }
 
-func(p *parser) charge(n int)error{
- if n>p.Limits.MaxInput{return fmt.Errorf("%w: input",ErrLimit)}
- p.Limits.MaxInput-=n
- return nil
+func (p *parser) charge(n int) error {
+	if n > p.Limits.MaxInput {
+		return fmt.Errorf("%w: input", ErrLimit)
+	}
+	p.Limits.MaxInput -= n
+	return nil
 }
 
 // Parse builds a fresh tree and returns diagnostics in reference order.
-func Parse(source string,o Options)(*Node,[]Diagnostic,error){
- o.Limits=o.Limits.defaults()
- p:=parser{o,make(map[string]bool)}
- root,err:=p.document(source,".",0)
- if err!=nil{return nil,nil,err}
- var issues []Diagnostic
- if o.ValidationLevel!="skip"{issues=o.validate(root,issues)}
- if o.ValidationLevel=="strict"&&len(issues)>0{return nil,issues,&ValidationError{issues}}
- return root,issues,nil
+func Parse(source string, o Options) (*Node, []Diagnostic, error) {
+	o.Limits = o.Limits.defaults()
+	p := parser{o, make(map[string]bool)}
+	root, err := p.document(source, ".", 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	var issues []Diagnostic
+	if o.ValidationLevel != "skip" {
+		issues = o.validate(root, issues)
+	}
+	if o.ValidationLevel == "strict" && len(issues) > 0 {
+		return nil, issues, &ValidationError{issues}
+	}
+	return root, issues, nil
 }
 
-type frame struct{
- tag string
- node *Node
- start int
- text strings.Builder
+type frame struct {
+	tag   string
+	node  *Node
+	start int
+	text  strings.Builder
 }
 
-func(p *parser) document(src,file string,depth int)(*Node,error){
- if err:=p.charge(len(src));err!=nil{return nil,err}
- for _,f:=range p.Preprocessors{before:=len(src);src=f(src);if err:=p.charge(max(0,len(src)-before));err!=nil{return nil,err}}
- if file!="."&&!strings.Contains(src,"<mjml>"){src="<mjml><mj-body>"+src+"</mj-body></mjml>"}
- z:=html.NewTokenizer(strings.NewReader(src))
- var stack []*frame
- var root *Node
- var css []*Node
- var literal *frame
- line,offset:=1,0
- for {
- kind:=z.Next()
- raw:=string(z.Raw())
- pos,ln:=offset,line
- offset+=len(raw);line+=strings.Count(raw,"\n")
- if kind==html.ErrorToken{if z.Err()!=io.EOF{return nil,z.Err()};break}
- var parent *frame
- if len(stack)>0{parent=stack[len(stack)-1]}
- switch kind{
- case html.TextToken:
- if parent!=nil&&literal==nil{parent.text.WriteString(strings.TrimSpace(raw))}
- case html.CommentToken:
- if literal==nil&&parent!=nil&&!p.DropComments&&strings.HasPrefix(raw,"<!--"){
- if p.Limits.MaxElements<=0{return nil,fmt.Errorf("%w: elements",ErrLimit)};p.Limits.MaxElements--
- parent.node.Children=append(parent.node.Children,&Node{Tag:"mj-raw",Content:raw,Attributes:Attributes{},Line:ln,File:file})
- }
- case html.StartTagToken,html.SelfClosingTagToken:
- if p.Limits.MaxElements<=0{return nil,fmt.Errorf("%w: elements",ErrLimit)};p.Limits.MaxElements--
- if depth+len(stack)>=p.Limits.MaxDepth{return nil,fmt.Errorf("%w: nesting",ErrLimit)}
- name,_:=z.TagName();tag:=string(name)
- single:=kind==html.SelfClosingTagToken||void[tag]
- if literal!=nil{if !single{stack=append(stack,&frame{tag:tag})};continue}
- a,order:=attributes(raw[1+len(tag):len(raw)-1])
- if tag=="mj-include"{
- if parent!=nil&&(p.Loader!=nil||p.Partials!=nil){
- if err:=p.include(a,file,depth+len(stack),root,parent.node,&css);err!=nil{return nil,err}
- }
- continue
- }
- n:=&Node{Tag:tag,Line:ln,Attributes:a,Order:order,File:file}
- if parent==nil{root=n}else{parent.node.Children=append(parent.node.Children,n)}
- if !single{
- f:=&frame{tag:tag,node:n,start:offset}
- stack=append(stack,f)
- if c,_:=p.definition(tag);c.Ending{literal=f}
- }
- case html.EndTagToken:
- name,_:=z.TagName();tag:=string(name)
- i:=len(stack)-1
- for i>=0&&stack[i].tag!=tag{i--}
- if i<0{continue}
- for _,f:=range stack[i:]{
- if f==literal{if f.tag==tag{f.node.Content=strings.TrimSpace(src[f.start:pos])};literal=nil
- }else if f.node!=nil{f.node.Content=f.text.String()}
- }
- stack=stack[:i]
- }
- }
- for _,f:=range stack{if f.node!=nil{f.node.Content=f.text.String()}}
- if root==nil{return nil,errors.New("Parsing failed. Check your mjml.")}
- if len(css)>0{h:=head(root);h.Children=append(h.Children,css...)}
- return root,nil
+func (p *parser) document(src, file string, depth int) (*Node, error) {
+	if err := p.charge(len(src)); err != nil {
+		return nil, err
+	}
+	for _, f := range p.Preprocessors {
+		before := len(src)
+		src = f(src)
+		if err := p.charge(max(0, len(src)-before)); err != nil {
+			return nil, err
+		}
+	}
+	if file != "." && !strings.Contains(src, "<mjml>") {
+		src = "<mjml><mj-body>" + src + "</mj-body></mjml>"
+	}
+	z := html.NewTokenizer(strings.NewReader(src))
+	var stack []*frame
+	var root *Node
+	var css []*Node
+	var literal *frame
+	line, offset := 1, 0
+	for {
+		kind := z.Next()
+		raw := string(z.Raw())
+		pos, ln := offset, line
+		offset += len(raw)
+		line += strings.Count(raw, "\n")
+		if kind == html.ErrorToken {
+			if z.Err() != io.EOF {
+				return nil, z.Err()
+			}
+			break
+		}
+		var parent *frame
+		if len(stack) > 0 {
+			parent = stack[len(stack)-1]
+		}
+		switch kind {
+		case html.TextToken:
+			if parent != nil && literal == nil {
+				parent.text.WriteString(strings.TrimSpace(raw))
+			}
+		case html.CommentToken:
+			if literal == nil && parent != nil && !p.DropComments && strings.HasPrefix(raw, "<!--") {
+				if p.Limits.MaxElements <= 0 {
+					return nil, fmt.Errorf("%w: elements", ErrLimit)
+				}
+				p.Limits.MaxElements--
+				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", Content: raw, Attributes: Attributes{}, Line: ln, File: file})
+			}
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if p.Limits.MaxElements <= 0 {
+				return nil, fmt.Errorf("%w: elements", ErrLimit)
+			}
+			p.Limits.MaxElements--
+			if depth+len(stack) >= p.Limits.MaxDepth {
+				return nil, fmt.Errorf("%w: nesting", ErrLimit)
+			}
+			name, _ := z.TagName()
+			tag := string(name)
+			single := kind == html.SelfClosingTagToken || void[tag]
+			if literal != nil {
+				if !single {
+					stack = append(stack, &frame{tag: tag})
+				}
+				continue
+			}
+			a, order := attributes(raw[1+len(tag) : len(raw)-1])
+			if tag == "mj-include" {
+				if parent != nil && (p.Loader != nil || p.Partials != nil) {
+					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
+						return nil, err
+					}
+				}
+				continue
+			}
+			n := &Node{Tag: tag, Line: ln, Attributes: a, Order: order, File: file}
+			if parent == nil {
+				root = n
+			} else {
+				parent.node.Children = append(parent.node.Children, n)
+			}
+			if !single {
+				f := &frame{tag: tag, node: n, start: offset}
+				stack = append(stack, f)
+				if c, _ := p.definition(tag); c.Ending {
+					literal = f
+				}
+			}
+		case html.EndTagToken:
+			name, _ := z.TagName()
+			tag := string(name)
+			i := len(stack) - 1
+			for i >= 0 && stack[i].tag != tag {
+				i--
+			}
+			if i < 0 {
+				continue
+			}
+			for _, f := range stack[i:] {
+				if f == literal {
+					if f.tag == tag {
+						f.node.Content = strings.TrimSpace(src[f.start:pos])
+					}
+					literal = nil
+				} else if f.node != nil {
+					f.node.Content = f.text.String()
+				}
+			}
+			stack = stack[:i]
+		}
+	}
+	for _, f := range stack {
+		if f.node != nil {
+			f.node.Content = f.text.String()
+		}
+	}
+	if root == nil {
+		return nil, errors.New("Parsing failed. Check your mjml.")
+	}
+	if len(css) > 0 {
+		h := head(root)
+		h.Children = append(h.Children, css...)
+	}
+	return root, nil
 }
 
-var void=map[string]bool{"area":true,"base":true,"br":true,"col":true,"embed":true,"hr":true,"img":true,"input":true,"link":true,"meta":true,"param":true,"source":true,"track":true,"wbr":true}
+var void = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true, "link": true, "meta": true, "param": true, "source": true, "track": true, "wbr": true}
 
 // Read the original bytes because the HTML tokenizer folds names and decodes entities.
-func attributes(s string)(Attributes,[]string){
- a:=Attributes{};var order []string
- const space=" \t\r\n\f"
- s=strings.TrimSuffix(s,"/")
- for len(s)>0{
- s=strings.TrimLeft(s,space+"/");if s==""{break}
- i:=strings.IndexAny(s,space+"=");if i<0{i=len(s)}
- if i==0{s=s[1:];continue}
- k:=s[:i];s=strings.TrimLeft(s[i:],space)
- v:=""
- if strings.HasPrefix(s,"="){
- s=strings.TrimLeft(s[1:],space)
- if len(s)>0&&(s[0]=='\''||s[0]=='"'){
- q:=s[0];s=s[1:];i=strings.IndexByte(s,q);if i<0{break};v=s[:i];s=s[i+1:]
- }else{i=strings.IndexAny(s,space);if i<0{i=len(s)};v=s[:i];s=s[i:]}
- }
- if _,ok:=a[k];!ok{order=append(order,k);a[k]=v}
- }
- return a,order
+func attributes(s string) (Attributes, []string) {
+	a := Attributes{}
+	var order []string
+	const space = " \t\r\n\f"
+	s = strings.TrimSuffix(s, "/")
+	for len(s) > 0 {
+		s = strings.TrimLeft(s, space+"/")
+		if s == "" {
+			break
+		}
+		i := strings.IndexAny(s, space+"=")
+		if i < 0 {
+			i = len(s)
+		}
+		if i == 0 {
+			s = s[1:]
+			continue
+		}
+		k := s[:i]
+		s = strings.TrimLeft(s[i:], space)
+		v := ""
+		if strings.HasPrefix(s, "=") {
+			s = strings.TrimLeft(s[1:], space)
+			if len(s) > 0 && (s[0] == '\'' || s[0] == '"') {
+				q := s[0]
+				s = s[1:]
+				i = strings.IndexByte(s, q)
+				if i < 0 {
+					break
+				}
+				v = s[:i]
+				s = s[i+1:]
+			} else {
+				i = strings.IndexAny(s, space)
+				if i < 0 {
+					i = len(s)
+				}
+				v = s[:i]
+				s = s[i:]
+			}
+		}
+		if _, ok := a[k]; !ok {
+			order = append(order, k)
+			a[k] = v
+		}
+	}
+	return a, order
 }
 
-func head(root *Node)*Node{
- if h:=root.child("mj-head");h!=nil{return h}
- h:=&Node{Tag:"mj-head",Attributes:Attributes{}}
- root.Children=append(root.Children,h);return h
+func head(root *Node) *Node {
+	if h := root.child("mj-head"); h != nil {
+		return h
+	}
+	h := &Node{Tag: "mj-head", Attributes: Attributes{}}
+	root.Children = append(root.Children, h)
+	return h
 }
 
-func(p *parser)include(a Attributes,file string,depth int,root,parent *Node,css *[]*Node)error{
- if p.Limits.MaxIncludes<=0||len(p.active)>=p.Limits.MaxIncludeDepth{return fmt.Errorf("%w: includes",ErrLimit)}
- p.Limits.MaxIncludes--
- name:=a["path"]
- for range 10{v,err:=url.PathUnescape(name);if err!=nil||v==name{break};name=v}
- if name==""||path.IsAbs(name)||strings.ContainsAny(name,"\\:\x00%"){return fs.ErrInvalid}
- name=path.Join(path.Dir(file),name)
- if name=="."||!fs.ValidPath(name){return fs.ErrInvalid}
- if p.active[name]{return fmt.Errorf("Circular inclusion detected on file : %s",name)}
- content,ok:=p.Partials[name]
- if !ok{if p.Loader==nil{return fmt.Errorf("%s: %w",name,fs.ErrNotExist)}
- var err error;content,err=p.Loader(name);if err!=nil{return fmt.Errorf("%s: %w",name,err)}}
- if a["type"]=="css"||a["type"]=="html"{
- if err:=p.charge(len(content));err!=nil{return err}
- n:=&Node{File:name,Tag:"mj-raw",Content:content,Attributes:Attributes{}}
- if a["type"]=="css"{n.Tag="mj-style";if a["css-inline"]=="inline"{n.Attributes["inline"]="inline"};*css=append(*css,n)}else{parent.Children=append(parent.Children,n)}
- return nil
- }
- p.active[name]=true
- doc,err:=p.document(content,name,depth)
- delete(p.active,name)
- if err!=nil{return err}
- if b:=doc.child("mj-body");b!=nil{parent.Children=append(parent.Children,b.Children...)}
- if h:=doc.child("mj-head");h!=nil{dest:=head(root);dest.Children=append(dest.Children,h.Children...)}
- return nil
+func (p *parser) include(a Attributes, file string, depth int, root, parent *Node, css *[]*Node) error {
+	if p.Limits.MaxIncludes <= 0 || len(p.active) >= p.Limits.MaxIncludeDepth {
+		return fmt.Errorf("%w: includes", ErrLimit)
+	}
+	p.Limits.MaxIncludes--
+	name := a["path"]
+	for range 10 {
+		v, err := url.PathUnescape(name)
+		if err != nil || v == name {
+			break
+		}
+		name = v
+	}
+	if name == "" || path.IsAbs(name) || strings.ContainsAny(name, "\\:\x00%") {
+		return fs.ErrInvalid
+	}
+	name = path.Join(path.Dir(file), name)
+	if name == "." || !fs.ValidPath(name) {
+		return fs.ErrInvalid
+	}
+	if p.active[name] {
+		return fmt.Errorf("Circular inclusion detected on file : %s", name)
+	}
+	content, ok := p.Partials[name]
+	if !ok {
+		if p.Loader == nil {
+			return fmt.Errorf("%s: %w", name, fs.ErrNotExist)
+		}
+		var err error
+		content, err = p.Loader(name)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	if a["type"] == "css" || a["type"] == "html" {
+		if err := p.charge(len(content)); err != nil {
+			return err
+		}
+		n := &Node{File: name, Tag: "mj-raw", Content: content, Attributes: Attributes{}}
+		if a["type"] == "css" {
+			n.Tag = "mj-style"
+			if a["css-inline"] == "inline" {
+				n.Attributes["inline"] = "inline"
+			}
+			*css = append(*css, n)
+		} else {
+			parent.Children = append(parent.Children, n)
+		}
+		return nil
+	}
+	p.active[name] = true
+	doc, err := p.document(content, name, depth)
+	delete(p.active, name)
+	if err != nil {
+		return err
+	}
+	if b := doc.child("mj-body"); b != nil {
+		parent.Children = append(parent.Children, b.Children...)
+	}
+	if h := doc.child("mj-head"); h != nil {
+		dest := head(root)
+		dest.Children = append(dest.Children, h.Children...)
+	}
+	return nil
 }

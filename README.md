@@ -49,10 +49,13 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/docs/i
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-2 tests (counted by `kit readme`)
+6 tests · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
+## Related packages
+
+- [`laravel-rust-mjml`](https://github.com/bowerbird-si/laravel-rust-mjml): the Rust version of this package.
 <!-- /kit:related -->
 
 ## Contributing
