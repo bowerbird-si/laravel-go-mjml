@@ -13,3 +13,7 @@ Each call owns its document and diagnostics. Concurrent calls may share read-onl
 ## Scope
 
 Templates may contain raw HTML. Escape interpolated data before compilation. Rendering provides no HTML sanitization, delivery guarantees or mailbox testing. Node configuration discovery and loading JavaScript extensions are outside the Go API.
+
+## Rendering
+
+Call `result, err := mjml.Compile(source, mjml.Options{})`. Read `result.HTML`, `result.Root` and `result.Issues`. A missing body is an error. The default HTML preserves whitespace and Outlook conditional blocks. A custom component can supply a Render function that receives a Context with the original node, resolved attributes, parent width and rendered children.

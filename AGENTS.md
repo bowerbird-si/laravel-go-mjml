@@ -1,6 +1,6 @@
 # laravel-go-mjml
 
-Parse and validate MJML email templates in Go.
+Render MJML email layouts in Go.
 
 This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/01971d3af8faa5b8640f001c40e07d41840d1799/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the

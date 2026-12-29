@@ -17,6 +17,7 @@ type Attributes map[string]string
 
 // Component describes a tag. Ending tags retain their inner markup verbatim.
 type Component struct {
+	Render            func(Context) (string, error)
 	Ending            bool
 	Allowed, Defaults Attributes
 	Parents           []string
@@ -61,6 +62,8 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
+	PrinterSupport  bool
+	Fonts           []Font
 	ValidationLevel string
 	DropComments    bool
 	Partials        map[string]string

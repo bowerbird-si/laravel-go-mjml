@@ -1,0 +1,67 @@
+// Adapted from MJML 5.4.1 (MIT). See NOTICE.
+package mjml
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestLayout(t *testing.T) { golden(t, "layout") }
+func golden(t *testing.T, name string) {
+	data, err := os.ReadFile("testdata/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Source, HTML string }
+	if err = json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		got, err := Compile(c.Source, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.HTML != c.HTML {
+			j := 0
+			for j < min(len(got.HTML), len(c.HTML)) && got.HTML[j] == c.HTML[j] {
+				j++
+			}
+			t.Errorf("case %d byte %d\ngot  %q\nwant %q", i, j, got.HTML[max(0, j-30):min(j+90, len(got.HTML))], c.HTML[max(0, j-30):min(j+90, len(c.HTML))])
+		}
+	}
+}
+func TestOutputLimit(t *testing.T) {
+	src := `<mjml><mj-body/></mjml>`
+	res, err := Compile(src, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Limits: Limits{MaxOutput: len(res.HTML)}}
+	if _, err = Compile(src, o); err != nil {
+		t.Fatal(err)
+	}
+	o.Limits.MaxOutput--
+	if _, err = Compile(src, o); !errors.Is(err, ErrLimit) {
+		t.Fatal(err)
+	}
+}
+func FuzzCompile(f *testing.F) {
+	f.Add("<mjml><mj-body><mj-section><mj-column/></mj-section></mj-body></mjml>")
+	f.Fuzz(func(t *testing.T, s string) { _, _ = Compile(s, Options{}) })
+}
+
+func TestCustomComponent(t *testing.T) {
+	o := Options{Components: map[string]Component{"headline": {
+		Ending: true, Parents: []string{"mj-body"},
+		Render: func(c Context) (string, error) {
+			return "<h1>" + c.Node.Content + "</h1>", nil
+		},
+	}}}
+	r, err := Compile("<mjml><mj-body><headline>News</headline></mj-body></mjml>", o)
+	if err != nil || len(r.Issues) != 0 || !strings.Contains(r.HTML, "<h1>News</h1>") {
+		t.Fatal(err, r.Issues)
+	}
+}

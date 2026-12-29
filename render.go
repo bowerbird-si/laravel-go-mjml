@@ -1,0 +1,318 @@
+// Adapted from MJML 5.4.1 (MIT). See NOTICE.
+package mjml
+
+import (
+	"cmp"
+	"errors"
+	"maps"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Result contains rendered HTML, diagnostics and the original parsed tree.
+type Result struct {
+	HTML   string
+	Issues []Diagnostic
+	Root   *Node
+}
+
+// Context supplies a custom component with resolved attributes and rendered children.
+type Context struct {
+	Node            *Node
+	Attributes      Attributes
+	Width, Children string
+}
+
+type renderer struct {
+	Options
+	title, preview, bp, lang, dir, before string
+	desktop                               bool
+	defaults, classes                     map[string]Attributes
+	inherited                             map[string]map[string]Attributes
+	media, fonts, styles                  ordered
+	raw, css, inline, individual          []string
+	err                                   error
+}
+
+type ordered struct {
+	keys   []string
+	values Attributes
+}
+
+func (o *ordered) set(k, v string) {
+	if o.values == nil {
+		o.values = Attributes{}
+	}
+	if _, ok := o.values[k]; !ok {
+		o.keys = append(o.keys, k)
+	}
+	o.values[k] = v
+}
+func (o ordered) list() []string {
+	var result []string
+	for _, k := range o.keys {
+		result = append(result, o.values[k])
+	}
+	return result
+}
+
+type element struct {
+	*renderer
+	*Node
+	a                                                 Attributes
+	width, gutter, gap, direction, classesForChildren string
+	index, total, count                               int
+	group                                             bool
+}
+
+var shortColor = regexp.MustCompile(`^#\w{3}$`)
+
+func (r *renderer) element(n *Node, parent string) *element {
+	d, ok := r.definition(n.Tag)
+	if !ok {
+		return nil
+	}
+	a := Attributes{}
+	for _, set := range []Attributes{d.Defaults, r.defaults["mj-all"], r.defaults[n.Tag]} {
+		maps.Copy(a, set)
+	}
+	var css []string
+	for _, name := range strings.Split(n.Attributes["mj-class"], " ") {
+		values := r.classes[name]
+		maps.Copy(a, values)
+		if v := values["css-class"]; v != "" {
+			css = append(css, v)
+		}
+	}
+	if len(css) > 0 {
+		a["css-class"] = strings.Join(css, " ")
+	}
+	for _, name := range strings.Split(parent, " ") {
+		maps.Copy(a, r.inherited[name][n.Tag])
+	}
+	maps.Copy(a, n.Attributes)
+	if v, ok := a["mj-class"]; ok {
+		parent = v
+		delete(a, "mj-class")
+	}
+	for k, v := range a {
+		if d.Allowed[k] == "color" && shortColor.MatchString(v) {
+			a[k] = "#" + strings.Repeat(v[1:2], 2) + strings.Repeat(v[2:3], 2) + strings.Repeat(v[3:], 2)
+		}
+	}
+	return &element{renderer: r, Node: n, a: a, classesForChildren: parent, count: 1, total: 1}
+}
+
+func (e *element) children(width string, wrap func(*element) string) string {
+	var b strings.Builder
+	count := 0
+	for _, n := range e.Children {
+		if n.Tag != "mj-raw" {
+			count++
+		}
+	}
+	for i, n := range e.Children {
+		if e.err != nil {
+			break
+		}
+		c := e.element(n, e.classesForChildren)
+		if c == nil {
+			continue
+		}
+		c.index, c.total, c.count, c.width = i, len(e.Children), count, width
+		c.gutter, c.gap, c.direction, c.group = e.gutter, e.gap, e.direction, e.group
+		switch e.Tag {
+		case "mj-section", "mj-wrapper":
+			c.gutter = e.a["gutter"]
+			c.gap = e.a["gap"]
+			c.direction = e.a["direction"]
+		case "mj-group":
+			c.group = true
+			c.direction = e.a["direction"]
+			c.a["mobileWidth"] = "mobileWidth"
+		}
+		var s string
+		if wrap != nil && n.Tag != "mj-raw" {
+			s = wrap(c)
+		} else {
+			s = c.render()
+		}
+		if len(s) > e.Limits.MaxOutput-b.Len() {
+			e.err = ErrLimit
+			return ""
+		}
+		b.WriteString(s)
+	}
+	return b.String()
+}
+
+func (e *element) render() string {
+	if c := e.Components[e.Tag]; c.Render != nil {
+		out, err := c.Render(Context{e.Node, e.a, e.width, e.children(e.width, nil)})
+		if err != nil {
+			e.err = err
+		}
+		return out
+	}
+	switch e.Tag {
+	case "mj-body":
+		return e.body()
+	case "mj-section", "mj-wrapper":
+		return e.section()
+	case "mj-hero":
+		return e.hero()
+	case "mj-group", "mj-column":
+		return e.column()
+	case "mj-raw":
+		return strings.TrimSpace(e.Content)
+	}
+	return ""
+}
+
+// Compile parses and renders source. Check Issues even when err is nil in soft mode.
+func Compile(source string, o Options) (Result, error) {
+	root, issues, err := Parse(source, o)
+	res := Result{Root: root, Issues: issues}
+	if err != nil {
+		return res, err
+	}
+	o.Limits = o.Limits.defaults()
+	r := &renderer{Options: o, bp: "480px", lang: cmp.Or(root.Attributes["lang"], "und"), dir: cmp.Or(root.Attributes["dir"], "auto"), desktop: root.Attributes["owa"] == "desktop", defaults: map[string]Attributes{}, classes: map[string]Attributes{}, inherited: map[string]map[string]Attributes{}}
+	r.header(root)
+	body := root.child("mj-body")
+	if body == nil {
+		//lint:ignore ST1005 Keep the exact upstream diagnostic.
+		return res, errors.New("Malformed MJML. Check that your structure is correct and enclosed in <mjml> tags.")
+	}
+	s := r.element(body, "").render()
+	if r.err != nil {
+		return res, r.err
+	}
+	if len(s) > o.Limits.MaxOutput {
+		return res, ErrLimit
+	}
+	s = mergeConditions.ReplaceAllString(r.skeleton(outlook(s)), "")
+	if len(s) > o.Limits.MaxOutput {
+		return res, ErrLimit
+	}
+	res.HTML = s
+	return res, nil
+}
+
+func attr(k, v string) string { return " " + k + `="` + v + `"` }
+func prop(k, v string) string { return k + ":" + v + ";" }
+func optional(k, v string) string {
+	if v == "" {
+		return ""
+	}
+	return attr(k, v)
+}
+func (a Attributes) attrs(keys string) string {
+	var b strings.Builder
+	for k := range strings.FieldsSeq(keys) {
+		if v, ok := a[k]; ok {
+			if k == "css-class" {
+				k = "class"
+			}
+			b.WriteString(attr(k, v))
+		}
+	}
+	return b.String()
+}
+func (a Attributes) style(keys string) string {
+	var b strings.Builder
+	for k := range strings.FieldsSeq(keys) {
+		if v, ok := a[k]; ok {
+			b.WriteString(prop(strings.TrimPrefix(k, "inner-"), v))
+		}
+	}
+	return b.String()
+}
+func suffix(s string) string {
+	if s == "" {
+		return ""
+	}
+	return strings.ReplaceAll(s, " ", "-outlook ") + "-outlook"
+}
+func num(v float64) string {
+	if v == 0 {
+		return "0"
+	}
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+func px(v float64) string { return num(v) + "px" }
+
+var decimal = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)`)
+var integer = regexp.MustCompile(`^[+-]?\d+`)
+var border = regexp.MustCompile(`(?:^| )(\d+)`)
+
+func parse(v string) float64 {
+	n, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return math.NaN()
+	}
+	return n
+}
+func intVal(v string) float64   { return parse(integer.FindString(strings.TrimSpace(v))) }
+func floatVal(v string) float64 { return parse(decimal.FindString(strings.TrimSpace(v))) }
+func widthOf(v string) (float64, string) {
+	if strings.HasSuffix(v, "%") {
+		return floatVal(v), "%"
+	}
+	return intVal(v), "px"
+}
+func (a Attributes) side(key, side string) float64 {
+	v := a[key+"-"+side]
+	if v != "" {
+		return intVal(v)
+	}
+	parts := strings.Fields(a[key])
+	if len(parts) == 0 {
+		return 0
+	}
+	i := 0
+	switch side {
+	case "left":
+		if len(parts) >= 4 {
+			i = 3
+		} else if len(parts) > 1 {
+			i = 1
+		}
+	case "right":
+		if len(parts) > 1 {
+			i = 1
+		}
+	case "bottom":
+		if len(parts) > 2 {
+			i = 2
+		}
+	}
+	return intVal(parts[i])
+}
+func (a Attributes) borderWidth(key, side string) float64 {
+	if m := border.FindStringSubmatch(cmp.Or(a[key+"-"+side], a[key])); m != nil {
+		return parse(m[1])
+	}
+	return 0
+}
+func (a Attributes) horizontal() float64 {
+	return a.side("padding", "left") + a.side("padding", "right") + a.borderWidth("border", "left") + a.borderWidth("border", "right")
+}
+func (e *element) box() float64 { return intVal(e.width) - e.a.horizontal() }
+
+const padding = "padding padding-top padding-right padding-bottom padding-left"
+const table = ` border="0" cellpadding="0" cellspacing="0" role="presentation"`
+
+var mergeConditions = regexp.MustCompile(`<!\[endif]-->\s*<!--\[if mso \| IE]>`)
+var conditional = regexp.MustCompile(`(?s)(<!--\[if\s[^\]]+]>)(.*?)(<!\[endif]-->)`)
+var gapSpace = regexp.MustCompile(`(?m)(^|>)\s+(<|$)`)
+var spaces = regexp.MustCompile(`\s{2,}`)
+
+func outlook(s string) string {
+	return conditional.ReplaceAllStringFunc(s, func(block string) string {
+		m := conditional.FindStringSubmatch(block)
+		return m[1] + spaces.ReplaceAllString(gapSpace.ReplaceAllString(m[2], "$1$2"), " ") + m[3]
+	})
+}
