@@ -16,13 +16,23 @@ type Diagnostic struct {
 }
 
 // ValidationError contains every diagnostic produced in strict mode.
-type ValidationError struct{ Issues []Diagnostic }
+type ValidationError struct {
+	Issues []Diagnostic
+	Path   string
+}
 
 func (e *ValidationError) Error() string {
 	var b strings.Builder
-	b.WriteString("ValidationError: ")
-	for _, d := range e.Issues {
-		fmt.Fprintf(&b, "\n Line %d (%s) — %s", d.Line, d.Tag, d.Message)
+	b.WriteString("ValidationError: \n ")
+	path := e.Path
+	if path == "" {
+		path = "."
+	}
+	for i, d := range e.Issues {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "Line %d of %s (%s) — %s", d.Line, path, d.Tag, d.Message)
 	}
 	return b.String()
 }
@@ -44,6 +54,9 @@ func (o Options) validate(n *Node, out []Diagnostic) []Diagnostic {
 		}
 		for _, ch := range n.Children {
 			if def, ok := o.definition(ch.Tag); ok && ch.Tag != "mjml" && n.Tag != "mj-attributes" && !slices.Contains(def.Parents, n.Tag) {
+				if !slices.Contains(def.Parents, "mj-attributes") {
+					def.Parents = append(slices.Clone(def.Parents), "mj-attributes")
+				}
 				add(ch, ch.Tag+" cannot be used inside "+n.Tag+", only inside: "+strings.Join(def.Parents, ", "))
 			}
 		}

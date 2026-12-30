@@ -2,6 +2,7 @@
 package mjml
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -48,7 +49,7 @@ func (e *element) outlookStyle() string {
 func norm(n float64) float64 { return math.Round(n*1e6) / 1e6 }
 func (e *element) gapValue(unit string) float64 {
 	v, u := widthOf(e.gutter)
-	if u == unit {
+	if u == unit || unit != "px" && unit != "%" {
 		return v
 	}
 	if unit == "%" {
@@ -105,7 +106,7 @@ func (e *element) columnClass() (string, string, string) {
 				v++
 			}
 		}
-		gutterClass = fmt.Sprintf("mj-column-gutter-%d-%d-%s-%s", e.total, e.index+1, unit, token(norm(g)))
+		gutterClass = fmt.Sprintf("mj-column-gutter-%d-%d-%s-%s", e.total, e.index+1, cmp.Or(map[string]string{"%": "per"}[u], u), token(norm(g)))
 		if e.direction == "rtl" {
 			gutterClass += "-rtl"
 		}
@@ -129,7 +130,7 @@ func (e *element) columnClass() (string, string, string) {
 	}
 	if e.a["mobileWidth"] == "mobileWidth" {
 		mobile = value
-		if u == "px" {
+		if u != "%" {
 			mobile = num(norm(v/intVal(e.width)*100)) + "%"
 		} else if e.gutter == "" {
 			mobile = e.a["width"]
@@ -158,7 +159,7 @@ func (e *element) column() string {
 		children := e.children(width, func(c *element) string {
 			return `
               <!--[if mso | IE]>
-              <td` + attr("style", c.a.style("align vertical-align")+prop("width", px(c.pixels()))) + ` >
+              <td` + attr("style", c.a.style("align vertical-align")+prop("width", groupPixel(c.pixels()))) + ` >
               <![endif]-->
                 ` + c.render() + `
               <!--[if mso | IE]>
@@ -254,4 +255,11 @@ func (e *element) cell(hero bool) string {
 		}
 	}
 	return at + a.attrs("css-class") + attr("style", style+"font-size:0px;"+a.style(padding)+"word-break:break-word;")
+}
+
+func groupPixel(n float64) string {
+	if math.IsNaN(n) {
+		return "NaNNaNpx"
+	}
+	return px(n)
 }

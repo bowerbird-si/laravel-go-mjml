@@ -33,8 +33,20 @@ func (r *renderer) header(root *Node) {
 		return
 	}
 	for _, n := range h.Children {
+		if n.Tag == "mj-breakpoint" {
+			r.bp = n.Attributes["width"]
+		}
+	}
+	for _, n := range h.Children {
 		a := n.Attributes
+		if custom := r.Components[n.Tag]; custom.HeadStyle != nil {
+			r.css = append(r.css, custom.HeadStyle(r.bp))
+		}
 		switch n.Tag {
+		case "mj-html-attributes":
+			for _, child := range n.Children {
+				r.addSelector(child)
+			}
 		case "mj-title":
 			r.title = n.Content
 		case "mj-preview":

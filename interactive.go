@@ -25,7 +25,7 @@ func (e *element) passAttributes(c *element) {
 		}
 	}
 	for k := range strings.FieldsSeq(keys) {
-		if _, ok := c.Attributes[k]; !ok {
+		if _, ok := c.Attributes[k]; !ok && c.defaults[c.Tag][k] == "" {
 			if v, ok := e.a[k]; ok {
 				c.a[k] = v
 			}

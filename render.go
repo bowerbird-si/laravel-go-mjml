@@ -26,6 +26,7 @@ type Context struct {
 }
 
 type renderer struct {
+	selectors []rule
 	Options
 	title, preview, bp, lang, dir, before string
 	desktop                               bool
@@ -215,9 +216,36 @@ func Compile(source string, o Options) (Result, error) {
 	if len(s) > o.Limits.MaxOutput {
 		return res, ErrLimit
 	}
-	s = mergeConditions.ReplaceAllString(r.skeleton(outlook(s)), "")
+	s = outlook(s)
+	if len(r.selectors) > 0 {
+		s, err = r.rewrite(s, true)
+		if err != nil {
+			return res, err
+		}
+	}
+	if o.Skeleton != nil {
+		s = o.Skeleton(s)
+	} else {
+		s = r.skeleton(s)
+	}
+	if len(r.inline) > 0 {
+		s, err = r.rewrite(s, false)
+		if err != nil {
+			return res, err
+		}
+	}
+	s = mergeConditions.ReplaceAllString(s, "")
 	if len(s) > o.Limits.MaxOutput {
 		return res, ErrLimit
+	}
+	if o.Minify || o.Beautify {
+		s, err = o.format(s)
+		if err != nil {
+			return res, err
+		}
+		if len(s) > o.Limits.MaxOutput {
+			return res, ErrLimit
+		}
 	}
 	res.HTML = s
 	return res, nil
@@ -279,11 +307,15 @@ func parse(v string) float64 {
 }
 func intVal(v string) float64   { return parse(integer.FindString(strings.TrimSpace(v))) }
 func floatVal(v string) float64 { return parse(decimal.FindString(strings.TrimSpace(v))) }
+func widthUnit(v string) string {
+	i := strings.LastIndexAny(v, "0123456789")
+	return cmp.Or(strings.TrimLeft(v[i+1:], ".,"), "px")
+}
 func widthOf(v string) (float64, string) {
 	if strings.HasSuffix(v, "%") {
 		return floatVal(v), "%"
 	}
-	return intVal(v), "px"
+	return intVal(v), widthUnit(v)
 }
 func (a Attributes) side(key, side string) float64 {
 	v := a[key+"-"+side]

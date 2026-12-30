@@ -1,0 +1,316 @@
+// Adapted from MJML 5.4.1 (MIT). See NOTICE.
+package mjml
+
+// CSS priority and presentation attributes follow Juice 11.1.1 (MIT).
+import (
+	"github.com/andybalholm/cascadia"
+	"golang.org/x/net/html"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// JuiceOptions controls inlining of styles marked inline.
+type JuiceOptions struct {
+	PreserveImportant                                                       bool
+	ExtraCSS                                                                string
+	DisableWidthAttributes, DisableHeightAttributes, DisableTableAttributes bool
+}
+
+// htmlPart keeps comments and text intact. Selector matching uses the same
+// element order without inserting an implicit body or moving table content.
+type htmlPart struct {
+	raw           string
+	node          *html.Node
+	closing, self bool
+}
+
+func parts(s string, limit int) ([]htmlPart, error) {
+	root := &html.Node{Type: html.DocumentNode}
+	parent := root
+	z := html.NewTokenizer(strings.NewReader(s))
+	var list []htmlPart
+	depth := 0
+	for {
+		kind := z.Next()
+		if kind == html.ErrorToken {
+			break
+		}
+		raw := string(z.Raw())
+		p := htmlPart{raw: raw}
+		switch kind {
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			n := &html.Node{Type: html.ElementNode, Data: string(name)}
+			a, keys := attributes(raw[len(name)+1 : len(raw)-1])
+			for _, k := range keys {
+				n.Attr = append(n.Attr, html.Attribute{Key: k, Val: a[k]})
+			}
+			parent.AppendChild(n)
+			p.node = n
+			p.self = kind == html.SelfClosingTagToken || void[n.Data]
+			if !p.self {
+				parent = n
+				depth++
+				if depth > limit {
+					return nil, ErrLimit
+				}
+			}
+		case html.EndTagToken:
+			name, _ := z.TagName()
+			for n := parent; n != root; n = n.Parent {
+				if n.Data == string(name) {
+					p.node = n
+					p.closing = true
+					for parent != n.Parent {
+						parent = parent.Parent
+						depth--
+					}
+					break
+				}
+			}
+		case html.TextToken:
+			parent.AppendChild(&html.Node{Type: html.TextNode, Data: raw})
+		}
+		list = append(list, p)
+	}
+	return list, nil
+}
+func setAttr(n *html.Node, k, v string) {
+	for i, a := range n.Attr {
+		if a.Key == k {
+			n.Attr[i].Val = v
+			return
+		}
+	}
+	n.Attr = append(n.Attr, html.Attribute{Key: k, Val: v})
+}
+func tagText(n *html.Node, empty bool) string {
+	var b strings.Builder
+	b.WriteString("<" + n.Data)
+	for _, a := range n.Attr {
+		b.WriteString(attr(a.Key, strings.ReplaceAll(a.Val, `"`, "&quot;")))
+	}
+	if empty {
+		b.WriteByte('/')
+	}
+	b.WriteByte('>')
+	return b.String()
+}
+
+type rule struct {
+	selector     cascadia.Sel
+	declarations string
+	attrs        []html.Attribute
+}
+
+func (r *renderer) addSelector(n *Node) {
+	if n.Tag != "mj-selector" {
+		return
+	}
+	var attrs []html.Attribute
+	for _, c := range n.Children {
+		if k := c.Attributes["name"]; c.Tag == "mj-html-attribute" && k != "" {
+			attrs = append(attrs, html.Attribute{Key: k, Val: c.Content})
+		}
+	}
+	for _, sel := range selectors(n.Attributes["path"]) {
+		r.selectors = append(r.selectors, rule{selector: sel, attrs: attrs})
+	}
+}
+
+func selectors(s string) cascadia.SelectorGroup {
+	if len(s) > 2048 || strings.Count(s, ":") > 16 {
+		return nil
+	}
+	group, _ := cascadia.ParseGroup(s)
+	return group
+}
+
+type declaration struct {
+	key, value  string
+	priority    int
+	specificity cascadia.Specificity
+}
+
+func compareDeclarations(a, b declaration) int {
+	if a.priority != b.priority {
+		return a.priority - b.priority
+	}
+	if a.specificity.Less(b.specificity) {
+		return -1
+	}
+	if b.specificity.Less(a.specificity) {
+		return 1
+	}
+	return 0
+}
+
+func cssSplit(s string, sep byte) []string {
+	var result []string
+	start, depth := 0, 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '\\' {
+			i++
+			continue
+		}
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if c == sep && depth == 0 {
+				result = append(result, s[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return append(result, s[start:])
+}
+
+func (o JuiceOptions) apply(n *html.Node, matches []rule) {
+	var list []declaration
+	index := map[string]int{}
+	add := func(css string, priority int, spec cascadia.Specificity) {
+		for _, item := range cssSplit(css, ';') {
+			k, v, ok := strings.Cut(item, ":")
+			k = strings.TrimSpace(k)
+			v = strings.TrimSpace(v)
+			if !ok || k == "" || k == "content" {
+				continue
+			}
+			d := declaration{k, v, priority, spec}
+			if strings.HasSuffix(v, "!important") {
+				d.priority += 2
+				if !o.PreserveImportant {
+					d.value = strings.TrimSpace(strings.TrimSuffix(v, "!important"))
+				}
+			}
+			if i, ok := index[k]; ok {
+				if compareDeclarations(d, list[i]) >= 0 {
+					list[i] = d
+				}
+			} else {
+				index[k] = len(list)
+				list = append(list, d)
+			}
+		}
+	}
+	for _, a := range n.Attr {
+		if a.Key == "style" {
+			add(a.Val, 1, cascadia.Specificity{})
+		}
+	}
+	for _, m := range matches {
+		add(m.declarations, 0, m.selector.Specificity())
+	}
+	slices.SortStableFunc(list, compareDeclarations)
+	var css []string
+	for _, d := range list {
+		css = append(css, d.key+": "+strings.ReplaceAll(d.value, `"`, "'")+";")
+	}
+	if len(css) > 0 {
+		setAttr(n, "style", strings.Join(css, " "))
+	}
+	isTable := strings.Contains(" table th tr td caption colgroup col thead tbody tfoot ", " "+n.Data+" ")
+	for _, key := range []string{"width", "height"} {
+		if key == "width" && o.DisableWidthAttributes || key == "height" && o.DisableHeightAttributes {
+			continue
+		}
+		if !strings.Contains(" table td th img ", " "+n.Data+" ") {
+			continue
+		}
+		for _, d := range list {
+			if d.key == key && (strings.HasSuffix(d.value, "px") || d.value == "auto" || isTable && strings.HasSuffix(d.value, "%")) {
+				setAttr(n, key, strings.TrimSuffix(d.value, "px"))
+			}
+		}
+	}
+	if isTable && !o.DisableTableAttributes {
+		for _, d := range list {
+			k := map[string]string{"background-color": "bgcolor", "background-image": "background", "text-align": "align", "vertical-align": "valign"}[d.key]
+			if k != "" && !strings.Contains(d.value, "gradient(") {
+				v := d.value
+				if k == "background" {
+					v = strings.Trim(strings.TrimSuffix(strings.TrimPrefix(v, "url("), ")"), "'\"")
+				}
+				setAttr(n, k, v)
+			}
+		}
+	}
+}
+
+var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+
+func (r *renderer) rewrite(s string, xml bool) (string, error) {
+	rules := r.selectors
+	if !xml {
+		rules = nil
+		css := cssComment.ReplaceAllString(strings.Join(r.inline, "")+r.JuiceOptions.ExtraCSS, "")
+		for _, block := range strings.Split(css, "}") {
+			selector, decl, ok := strings.Cut(block, "{")
+			if !ok {
+				continue
+			}
+			for _, sel := range selectors(strings.TrimSpace(selector)) {
+				rules = append(rules, rule{selector: sel, declarations: decl})
+			}
+		}
+	}
+	list, err := parts(s, r.Limits.MaxDepth+256)
+	if err != nil {
+		return "", err
+	}
+	if len(rules) > 0 && len(list) > 4000000/len(rules) {
+		return "", ErrLimit
+	}
+	var out strings.Builder
+	for i, p := range list {
+		n := p.node
+		if n == nil {
+			out.WriteString(p.raw)
+			continue
+		}
+		if p.closing {
+			if !xml || n.FirstChild != nil {
+				out.WriteString(p.raw)
+			}
+			continue
+		}
+		var matches []rule
+		for _, rule := range rules {
+			if !rule.selector.Match(n) {
+				continue
+			}
+			if xml {
+				for _, a := range rule.attrs {
+					setAttr(n, a.Key, a.Val)
+				}
+			} else {
+				matches = append(matches, rule)
+			}
+		}
+		if len(matches) > 0 {
+			r.JuiceOptions.apply(n, matches)
+		}
+		empty := xml && (p.self || i+1 < len(list) && list[i+1].node == n)
+		out.WriteString(tagText(n, empty))
+		if out.Len() > r.Limits.MaxOutput {
+			return "", ErrLimit
+		}
+	}
+	return out.String(), nil
+}

@@ -17,6 +17,7 @@ type Attributes map[string]string
 
 // Component describes a tag. Ending tags retain their inner markup verbatim.
 type Component struct {
+	HeadStyle         func(breakpoint string) string
 	Render            func(Context) (string, error)
 	Ending            bool
 	Allowed, Defaults Attributes
@@ -62,16 +63,22 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
-	NewID           func() string
-	PrinterSupport  bool
-	Fonts           []Font
-	ValidationLevel string
-	DropComments    bool
-	Partials        map[string]string
-	Loader          func(string) (string, error)
-	Preprocessors   []func(string) string
-	Components      map[string]Component
-	Limits          Limits
+	Minify, Beautify, SanitizeStyles, AllowMixedSyntax bool
+	TemplateSyntax                                     []Delimiters
+	MinifyOptions                                      MinifyOptions
+	JuiceOptions                                       JuiceOptions
+	ActualPath                                         string
+	Skeleton                                           func(content string) string
+	NewID                                              func() string
+	PrinterSupport                                     bool
+	Fonts                                              []Font
+	ValidationLevel                                    string
+	DropComments                                       bool
+	Partials                                           map[string]string
+	Loader                                             func(string) (string, error)
+	Preprocessors                                      []func(string) string
+	Components                                         map[string]Component
+	Limits                                             Limits
 }
 
 func (o Options) definition(tag string) (Component, bool) {
@@ -111,7 +118,7 @@ func Parse(source string, o Options) (*Node, []Diagnostic, error) {
 		issues = o.validate(root, issues)
 	}
 	if o.ValidationLevel == "strict" && len(issues) > 0 {
-		return nil, issues, &ValidationError{issues}
+		return nil, issues, &ValidationError{issues, o.ActualPath}
 	}
 	return root, issues, nil
 }

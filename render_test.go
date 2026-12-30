@@ -66,3 +66,44 @@ func TestCustomComponent(t *testing.T) {
 	}
 }
 func TestContent(t *testing.T) { golden(t, "content") }
+func TestHead(t *testing.T)    { golden(t, "head") }
+
+func TestOutputModes(t *testing.T) {
+	data, err := os.ReadFile("testdata/head.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Source string }
+	if err = json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"minify", "beautify"} {
+		want, err := os.ReadFile("testdata/" + mode + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := Compile(cases[3].Source, Options{Minify: mode == "minify", Beautify: true})
+		if err != nil || result.HTML != string(want) {
+			t.Fatalf("%s mismatch: %v", mode, err)
+		}
+	}
+}
+
+func TestTemplateExpressions(t *testing.T) {
+	o := Options{SanitizeStyles: true, Minify: true}
+	src := `<mjml><mj-body><mj-raw><div style="color: {{color}};">Hello</div></mj-raw></mj-body></mjml>`
+	got, err := Compile(src, o)
+	if err != nil || !strings.Contains(got.HTML, "color:{{color}}") {
+		t.Fatal(err)
+	}
+	if _, err = Compile(strings.Replace(src, "}}", "", 1), o); err == nil {
+		t.Fatal("unbalanced")
+	}
+}
+
+func TestStrictMessage(t *testing.T) {
+	_, err := Compile("<mjml><mj-body><unknown/></mj-body></mjml>", Options{ValidationLevel: "strict", ActualPath: "/input.mjml"})
+	if err == nil || err.Error() != "ValidationError: \n Line 1 of /input.mjml (unknown) — Element unknown doesn't exist or is not registered" {
+		t.Fatal(err)
+	}
+}

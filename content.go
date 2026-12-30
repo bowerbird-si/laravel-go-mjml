@@ -2,6 +2,7 @@
 package mjml
 
 import (
+	"errors"
 	"math"
 	"regexp"
 	"strings"
@@ -31,7 +32,7 @@ func (e *element) button() string {
 		target = a.attrs("target")
 	}
 	width := ""
-	if w := a["width"]; w != "" && !strings.HasSuffix(w, "%") {
+	if w := a["width"]; w != "" && widthUnit(w) == "px" {
 		width = prop("width", px(intVal(w)-a.borderWidth("border", "left")-a.borderWidth("border", "right")-a.side("inner-padding", "left")-a.side("inner-padding", "right")))
 	}
 	color := a["background-color"]
@@ -75,7 +76,7 @@ func (e *element) divider() string {
 	w := a["width"]
 	if strings.HasSuffix(w, "%") {
 		w = px(e.box() * (intVal(w) / 100))
-	} else if !strings.HasSuffix(w, "px") {
+	} else if widthUnit(w) != "px" {
 		w = px(e.box())
 	}
 	return `
@@ -135,8 +136,17 @@ func (e *element) image() string {
     }
   `)
 	w := e.box()
-	if v := intVal(a["width"]); !math.IsNaN(v) && v < w {
+	if v := intVal(a["width"]); !math.IsNaN(v) && (v < w || math.IsNaN(w)) {
 		w = v
+	}
+	if math.IsNaN(w) {
+		if a["width"] == "" {
+			w = math.Inf(1)
+		} else {
+			//lint:ignore ST1005 Keep the exact upstream diagnostic.
+			e.err = errors.New("Cannot read properties of undefined (reading 'toString')")
+			return ""
+		}
 	}
 	style := a.style("border border-left border-right border-top border-bottom border-radius") + "display:block;outline:none;text-decoration:none;" + a.style("height max-height")
 	ts, td := "", prop("width", px(w))
