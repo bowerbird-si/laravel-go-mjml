@@ -13,10 +13,14 @@ func main() {
 		panic(err)
 	}
 	s := string(data)
+	iterations := 1000
+	if len(os.Args) > 2 {
+		iterations = 10
+	}
 	for range 4 {
 		start := time.Now()
 		n := 0
-		for range 1000 {
+		for range iterations {
 			r, err := mjml.Compile(s, mjml.Options{})
 			if err != nil {
 				panic(err)

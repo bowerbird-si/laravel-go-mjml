@@ -1,0 +1,360 @@
+reference = "mjml@5.4.1"
+commit = "1c434fcbfd042ddfcb9fa4e0496f7eedf1d90bc7"
+seed = 541
+documents = 100000
+valid = 32160
+invalid = 67840
+levels = ["soft","strict","skip"]
+shared_attributes = ["css-class","mj-class"]
+defaults = "preset.go contains values and types from tools/preset.cjs. Component renderers supply contextual defaults."
+inheritance = ["mj-all","tag defaults","mj-class","nested class children","explicit attributes"]
+generated_options = ["actualPath","printerSupport","keepComments","validationLevel"]
+coverage = "Occurrences count opening tags in source, including invalid positions. outside_generator lists declared attributes absent from that sample. See docs/comparison.md for separate probes."
+
+[api]
+parser = "Parse, Node, Attributes, Diagnostic, ValidationError"
+compiler = "Compile, CompileTree, Options, Result, Limits, ErrLimit"
+registration = "Component, Context, Options.Components, Options.Presets"
+callbacks = "Loader, Preprocessors, Render, HeadStyle, Skeleton, NewID"
+formatting = "Delimiters, Font, JuiceOptions, MinifyOptions"
+mail = "EmailTemplate, RenderedEmail, EmailTheme, laravelmjml.Package, Service, From, Mailable"
+command = "cmd/mjml. Single input file or stdin. No Node CLI watcher or globs."
+
+[options]
+actualPath = "ActualPath"
+allowMixedSyntax = "AllowMixedSyntax"
+beautify = "Beautify. Go formatter, no JavaScript plugins."
+filePath = "FilePath. Virtual directory within the supplied loader namespace."
+fonts = "Fonts. Ordered list of family and URL pairs."
+ignoreIncludes = "IgnoreIncludes. Without Partials or Loader, always ignored."
+includePath = "IncludePath. Extra directories in the virtual namespace."
+juiceOptions = "JuiceOptions. ExtraCSS, PreserveImportant and width, height and table attribute switches. No JavaScript extensions."
+juicePreserveTags = "JuicePreserveTags. Literal delimiter pairs. No JavaScript regular expressions."
+keepComments = "Inverse of DropComments"
+minify = "Minify"
+minifyOptions = "MinifyOptions. MinifyCSS covers minifyCss and its legacy alias minifyCSS. CollapseWhitespace, RemoveEmptyAttributes and RemoveComments are switches. No htmlnano plugins."
+mjmlConfigPath = "Pass Options and Components directly. No execution of Node configuration files."
+preprocessors = "Preprocessors. Ordered Go functions."
+presets = "Presets. Maps with parent dependencies on each component."
+printerSupport = "PrinterSupport"
+sanitizeStyles = "SanitizeStyles"
+skeleton = "Skeleton. A Go function on body HTML. No JavaScript module path."
+templateSyntax = "TemplateSyntax"
+useMjmlConfigOptions = "Pass merged Options directly. No implicit file access."
+validationLevel = "ValidationLevel. soft by default, strict or skip."
+
+[errors]
+parse = "Parsing failed. Check your mjml."
+body = "Malformed MJML. Check that your structure is correct and enclosed in <mjml> tags."
+validation = ["unknown element","invalid parent","illegal attribute","illegal attributes","invalid attribute value"]
+strict = "ValidationError with ordered line, tag, message and path"
+include = ["denial comment or FailOnDeniedInclude","circular inclusion","loader error or missing partial"]
+filePath = "No disk existence check for virtual paths. Loader errors propagate."
+format = ["unbalanced delimiters","mixed variable syntax","empty template delimiter"]
+go = ["ErrLimit","invalid MJML tree","invalid MJML attribute order","custom callback error"]
+
+# Component inventory
+
+[[component]]
+name = "mj-body"
+occurrences = 100000
+attributes = ["background-color","id","width"]
+default_keys = ["width"]
+generated_attributes = ["width"]
+outside_generator = ["background-color","id"]
+
+[[component]]
+name = "mj-head"
+occurrences = 100000
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-attributes"
+occurrences = 100000
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-breakpoint"
+occurrences = 0
+attributes = ["width"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["width"]
+
+[[component]]
+name = "mj-html-attributes"
+occurrences = 0
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-font"
+occurrences = 0
+attributes = ["href","name"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["href","name"]
+
+[[component]]
+name = "mj-preview"
+occurrences = 0
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-style"
+occurrences = 0
+attributes = ["inline"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["inline"]
+
+[[component]]
+name = "mj-title"
+occurrences = 100000
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-hero"
+occurrences = 16667
+attributes = ["background-color","background-height","background-position","background-url","background-width","border-radius","height","inner-background-color","inner-padding","inner-padding-bottom","inner-padding-left","inner-padding-right","inner-padding-top","mode","padding","padding-bottom","padding-left","padding-right","padding-top","vertical-align"]
+default_keys = ["background-color","background-position","background-url","height","mode","padding","padding-bottom","padding-left","padding-right","padding-top","vertical-align"]
+generated_attributes = ["height"]
+outside_generator = ["background-color","background-height","background-position","background-url","background-width","border-radius","inner-background-color","inner-padding","inner-padding-bottom","inner-padding-left","inner-padding-right","inner-padding-top","mode","padding","padding-bottom","padding-left","padding-right","padding-top","vertical-align"]
+
+[[component]]
+name = "mj-button"
+occurrences = 7143
+attributes = ["align","background-color","border","border-bottom","border-left","border-radius","border-right","border-top","color","container-background-color","font-family","font-size","font-style","font-weight","height","href","inner-padding","letter-spacing","line-height","name","padding","padding-bottom","padding-left","padding-right","padding-top","rel","target","text-align","text-decoration","text-transform","title","vertical-align","width"]
+default_keys = ["align","background-color","border","border-radius","color","font-family","font-size","font-weight","inner-padding","line-height","padding","target","text-decoration","text-transform","vertical-align"]
+generated_attributes = ["align","href","padding","width"]
+outside_generator = ["background-color","border","border-bottom","border-left","border-radius","border-right","border-top","color","container-background-color","font-family","font-size","font-style","font-weight","height","inner-padding","letter-spacing","line-height","name","padding-bottom","padding-left","padding-right","padding-top","rel","target","text-align","text-decoration","text-transform","title","vertical-align"]
+
+[[component]]
+name = "mj-column"
+occurrences = 108226
+attributes = ["background-color","border","border-bottom","border-left","border-radius","border-right","border-top","direction","inner-background-color","inner-border","inner-border-bottom","inner-border-left","inner-border-radius","inner-border-right","inner-border-top","padding","padding-bottom","padding-left","padding-right","padding-top","vertical-align","width"]
+default_keys = ["direction","vertical-align"]
+generated_attributes = ["padding","width"]
+outside_generator = ["background-color","border","border-bottom","border-left","border-radius","border-right","border-top","direction","inner-background-color","inner-border","inner-border-bottom","inner-border-left","inner-border-radius","inner-border-right","inner-border-top","padding-bottom","padding-left","padding-right","padding-top","vertical-align"]
+
+[[component]]
+name = "mj-divider"
+occurrences = 7143
+attributes = ["align","border-color","border-style","border-width","container-background-color","padding","padding-bottom","padding-left","padding-right","padding-top","width"]
+default_keys = ["align","border-color","border-style","border-width","padding","width"]
+generated_attributes = ["align","border-color","padding","width"]
+outside_generator = ["border-style","border-width","container-background-color","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-group"
+occurrences = 16917
+attributes = ["background-color","direction","vertical-align","width"]
+default_keys = ["direction"]
+generated_attributes = []
+outside_generator = ["background-color","direction","vertical-align","width"]
+
+[[component]]
+name = "mj-image"
+occurrences = 7143
+attributes = ["align","alt","border","border-bottom","border-left","border-radius","border-right","border-top","container-background-color","fluid-on-mobile","font-size","height","href","max-height","name","padding","padding-bottom","padding-left","padding-right","padding-top","rel","sizes","src","srcset","target","title","usemap","width"]
+default_keys = ["align","alt","border","font-size","height","padding","target"]
+generated_attributes = ["align","padding","src","width"]
+outside_generator = ["alt","border","border-bottom","border-left","border-radius","border-right","border-top","container-background-color","fluid-on-mobile","font-size","height","href","max-height","name","padding-bottom","padding-left","padding-right","padding-top","rel","sizes","srcset","target","title","usemap"]
+
+[[component]]
+name = "mj-raw"
+occurrences = 7142
+attributes = ["position"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["position"]
+
+[[component]]
+name = "mj-section"
+occurrences = 66745
+attributes = ["background-color","background-position","background-position-x","background-position-y","background-repeat","background-size","background-url","border","border-bottom","border-left","border-radius","border-right","border-top","direction","full-width","gutter","padding","padding-bottom","padding-left","padding-right","padding-top","text-align","text-padding"]
+default_keys = ["background-position","background-repeat","background-size","direction","padding","text-align","text-padding"]
+generated_attributes = ["background-color","background-url","direction","full-width","gutter","padding"]
+outside_generator = ["background-position","background-position-x","background-position-y","background-repeat","background-size","border","border-bottom","border-left","border-radius","border-right","border-top","padding-bottom","padding-left","padding-right","padding-top","text-align","text-padding"]
+
+[[component]]
+name = "mj-spacer"
+occurrences = 7143
+attributes = ["border","border-bottom","border-left","border-right","border-top","container-background-color","height","padding","padding-bottom","padding-left","padding-right","padding-top"]
+default_keys = ["height"]
+generated_attributes = ["height"]
+outside_generator = ["border","border-bottom","border-left","border-right","border-top","container-background-color","padding","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-text"
+occurrences = 21428
+attributes = ["align","background-color","color","container-background-color","font-family","font-size","font-style","font-weight","height","letter-spacing","line-height","padding","padding-bottom","padding-left","padding-right","padding-top","text-decoration","text-transform","vertical-align"]
+default_keys = ["align","color","font-family","font-size","line-height","padding"]
+generated_attributes = ["align","color","invalid","mj-class","padding"]
+outside_generator = ["background-color","container-background-color","font-family","font-size","font-style","font-weight","height","letter-spacing","line-height","padding-bottom","padding-left","padding-right","padding-top","text-decoration","text-transform","vertical-align"]
+
+[[component]]
+name = "mj-table"
+occurrences = 7143
+attributes = ["align","border","cellpadding","cellspacing","color","container-background-color","font-family","font-size","font-weight","line-height","padding","padding-bottom","padding-left","padding-right","padding-top","role","table-layout","vertical-align","width"]
+default_keys = ["align","border","cellpadding","cellspacing","color","font-family","font-size","line-height","padding","table-layout","width"]
+generated_attributes = ["align","padding","width"]
+outside_generator = ["border","cellpadding","cellspacing","color","container-background-color","font-family","font-size","font-weight","line-height","padding-bottom","padding-left","padding-right","padding-top","role","table-layout","vertical-align"]
+
+[[component]]
+name = "mj-wrapper"
+occurrences = 16553
+attributes = ["background-color","background-position","background-position-x","background-position-y","background-repeat","background-size","background-url","border","border-bottom","border-left","border-radius","border-right","border-top","direction","full-width","gap","gutter","padding","padding-bottom","padding-left","padding-right","padding-top","text-align","text-padding"]
+default_keys = ["background-position","background-repeat","background-size","direction","padding","text-align","text-padding"]
+generated_attributes = []
+outside_generator = ["background-color","background-position","background-position-x","background-position-y","background-repeat","background-size","background-url","border","border-bottom","border-left","border-radius","border-right","border-top","direction","full-width","gap","gutter","padding","padding-bottom","padding-left","padding-right","padding-top","text-align","text-padding"]
+
+[[component]]
+name = "mj-social"
+occurrences = 7143
+attributes = ["align","border","border-radius","color","container-background-color","font-family","font-size","font-style","font-weight","icon-height","icon-padding","icon-size","inner-padding","line-height","mode","padding","padding-bottom","padding-left","padding-right","padding-top","table-layout","text-decoration","text-padding","vertical-align"]
+default_keys = ["align","border-radius","color","font-family","font-size","icon-size","inner-padding","line-height","mode","padding","text-decoration"]
+generated_attributes = ["mode"]
+outside_generator = ["align","border","border-radius","color","container-background-color","font-family","font-size","font-style","font-weight","icon-height","icon-padding","icon-size","inner-padding","line-height","padding","padding-bottom","padding-left","padding-right","padding-top","table-layout","text-decoration","text-padding","vertical-align"]
+
+[[component]]
+name = "mj-social-element"
+occurrences = 7143
+attributes = ["align","alt","background-color","border","border-radius","color","font-family","font-size","font-style","font-weight","href","icon-height","icon-padding","icon-position","icon-size","line-height","name","padding","padding-bottom","padding-left","padding-right","padding-top","rel","sizes","src","srcset","target","text-decoration","text-padding","title","vertical-align"]
+default_keys = ["align","alt","border","border-radius","color","font-family","font-size","icon-position","line-height","padding","target","text-decoration","text-padding","vertical-align"]
+generated_attributes = ["href","name"]
+outside_generator = ["align","alt","background-color","border","border-radius","color","font-family","font-size","font-style","font-weight","icon-height","icon-padding","icon-position","icon-size","line-height","padding","padding-bottom","padding-left","padding-right","padding-top","rel","sizes","src","srcset","target","text-decoration","text-padding","title","vertical-align"]
+
+[[component]]
+name = "mj-navbar"
+occurrences = 7143
+attributes = ["align","base-url","hamburger","ico-align","ico-close","ico-color","ico-font-family","ico-font-size","ico-line-height","ico-open","ico-padding","ico-padding-bottom","ico-padding-left","ico-padding-right","ico-padding-top","ico-text-decoration","ico-text-transform","padding","padding-bottom","padding-left","padding-right","padding-top"]
+default_keys = ["align","base-url","hamburger","ico-align","ico-close","ico-color","ico-font-family","ico-font-size","ico-line-height","ico-open","ico-padding","ico-text-decoration","ico-text-transform"]
+generated_attributes = []
+outside_generator = ["align","base-url","hamburger","ico-align","ico-close","ico-color","ico-font-family","ico-font-size","ico-line-height","ico-open","ico-padding","ico-padding-bottom","ico-padding-left","ico-padding-right","ico-padding-top","ico-text-decoration","ico-text-transform","padding","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-navbar-link"
+occurrences = 7143
+attributes = ["color","font-family","font-size","font-style","font-weight","href","letter-spacing","line-height","name","padding","padding-bottom","padding-left","padding-right","padding-top","rel","target","text-decoration","text-transform"]
+default_keys = ["color","font-family","font-size","font-weight","line-height","padding","target","text-decoration","text-transform"]
+generated_attributes = ["href"]
+outside_generator = ["color","font-family","font-size","font-style","font-weight","letter-spacing","line-height","name","padding","padding-bottom","padding-left","padding-right","padding-top","rel","target","text-decoration","text-transform"]
+
+[[component]]
+name = "mj-accordion"
+occurrences = 7143
+attributes = ["border","container-background-color","font-family","icon-align","icon-height","icon-position","icon-unwrapped-alt","icon-unwrapped-url","icon-width","icon-wrapped-alt","icon-wrapped-url","padding","padding-bottom","padding-left","padding-right","padding-top"]
+default_keys = ["border","font-family","icon-align","icon-height","icon-position","icon-unwrapped-alt","icon-unwrapped-url","icon-width","icon-wrapped-alt","icon-wrapped-url","padding"]
+generated_attributes = []
+outside_generator = ["border","container-background-color","font-family","icon-align","icon-height","icon-position","icon-unwrapped-alt","icon-unwrapped-url","icon-width","icon-wrapped-alt","icon-wrapped-url","padding","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-accordion-element"
+occurrences = 7143
+attributes = ["background-color","border","font-family","icon-align","icon-height","icon-position","icon-unwrapped-alt","icon-unwrapped-url","icon-width","icon-wrapped-alt","icon-wrapped-url"]
+default_keys = ["title"]
+generated_attributes = []
+outside_generator = ["background-color","border","font-family","icon-align","icon-height","icon-position","icon-unwrapped-alt","icon-unwrapped-url","icon-width","icon-wrapped-alt","icon-wrapped-url"]
+
+[[component]]
+name = "mj-accordion-text"
+occurrences = 7143
+attributes = ["background-color","color","font-family","font-size","font-weight","letter-spacing","line-height","padding","padding-bottom","padding-left","padding-right","padding-top"]
+default_keys = ["font-size","line-height","padding"]
+generated_attributes = []
+outside_generator = ["background-color","color","font-family","font-size","font-weight","letter-spacing","line-height","padding","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-accordion-title"
+occurrences = 0
+attributes = ["background-color","color","font-family","font-size","font-weight","padding","padding-bottom","padding-left","padding-right","padding-top"]
+default_keys = ["font-size","padding"]
+generated_attributes = []
+outside_generator = ["background-color","color","font-family","font-size","font-weight","padding","padding-bottom","padding-left","padding-right","padding-top"]
+
+[[component]]
+name = "mj-carousel"
+occurrences = 7143
+attributes = ["align","border-radius","container-background-color","icon-width","left-icon","padding","padding-bottom","padding-left","padding-right","padding-top","right-icon","tb-border","tb-border-radius","tb-hover-border-color","tb-selected-border-color","tb-width","thumbnails"]
+default_keys = ["align","border-radius","icon-width","left-icon","right-icon","tb-border","tb-border-radius","tb-hover-border-color","tb-selected-border-color","thumbnails"]
+generated_attributes = []
+outside_generator = ["align","border-radius","container-background-color","icon-width","left-icon","padding","padding-bottom","padding-left","padding-right","padding-top","right-icon","tb-border","tb-border-radius","tb-hover-border-color","tb-selected-border-color","tb-width","thumbnails"]
+
+[[component]]
+name = "mj-carousel-image"
+occurrences = 7143
+attributes = ["alt","border-radius","href","rel","src","target","tb-border","tb-border-radius","thumbnails-src","title"]
+default_keys = ["alt","target"]
+generated_attributes = ["src"]
+outside_generator = ["alt","border-radius","href","rel","target","tb-border","tb-border-radius","thumbnails-src","title"]
+
+[[component]]
+name = "mjml"
+occurrences = 100000
+attributes = ["dir","lang","owa"]
+default_keys = []
+generated_attributes = ["lang"]
+outside_generator = ["dir","owa"]
+
+[[component]]
+name = "mj-class"
+occurrences = 100000
+attributes = ["name"]
+default_keys = []
+generated_attributes = ["color","name"]
+outside_generator = []
+
+[[component]]
+name = "mj-all"
+occurrences = 0
+attributes = []
+default_keys = []
+generated_attributes = []
+outside_generator = []
+
+[[component]]
+name = "mj-selector"
+occurrences = 0
+attributes = ["path"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["path"]
+
+[[component]]
+name = "mj-html-attribute"
+occurrences = 0
+attributes = ["name"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["name"]
+
+[[component]]
+name = "mj-include"
+occurrences = 0
+attributes = ["css-inline","path","type"]
+default_keys = []
+generated_attributes = []
+outside_generator = ["css-inline","path","type"]
+
+[[component]]
+name = "mj-unknown"
+occurrences = 7143
+attributes = ["bad"]
+default_keys = []
+generated_attributes = ["bad"]
+outside_generator = []

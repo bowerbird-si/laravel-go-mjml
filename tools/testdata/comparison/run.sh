@@ -15,12 +15,22 @@ cp -R upstream/packages/mjml/test suite/
 sed -i 's|../../mjml-core/lib/index|mjml-core|g;s/export function extractStyle/exports.extractStyle = function extractStyle/' suite/test/*.js
 node_modules/.bin/mocha --timeout 10000 'suite/test/*.test.js' --exclude '**/*cli.test.js'
 ./check 100 < upstream.jsonl
+mkdir parser
+cp -R upstream/packages/mjml-parser-xml/test parser/
+cp parser-proxy.cjs parser/lib.js
+(cd parser && ../node_modules/.bin/mocha --timeout 10000 "test/*.test.js" && ../check 9 < parser.jsonl)
 node examples.cjs | ./check 49
-node attributes.cjs | ./check 1001
+node attributes.cjs | ./check 851
+node options.cjs | ./check 16
+node coverage.cjs > components.toml
+diff -u <(sed -n '/^# Component inventory/,$p' "$root/parity.toml" | tail -n +2) components.toml
 node all.cjs | ./all
 if [[ ${BENCH:-0} == 1 ]]; then
   (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")
   node bench/bench.cjs
+  node bench/large.cjs
+  (cd "$root" && go run "$work/bench/bench.go" "$work/bench/large.mjml" large)
+  node bench/bench.cjs bench/large.mjml
   cp bench/Cargo.toml.txt bench/Cargo.toml
   cargo run --release --manifest-path bench/Cargo.toml
 fi

@@ -183,3 +183,11 @@ func TestTreeInput(t *testing.T) {
 		t.Fatal("cycle")
 	}
 }
+
+func TestImageSerialization(t *testing.T) {
+	src := `<mjml><mj-head><mj-style inline="inline">td {background-color:#fff}</mj-style></mj-head><mj-body><mj-section><mj-column><mj-image src="logo.png"/></mj-column></mj-section></mj-body></mjml>`
+	got, err := Compile(src, Options{})
+	if err != nil || !strings.Contains(got.HTML, `<img alt src="logo.png"`) || !strings.Contains(got.HTML, `align="center" bgcolor="#fff"`) {
+		t.Fatal(err)
+	}
+}

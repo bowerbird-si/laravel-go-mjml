@@ -186,7 +186,7 @@ func (o Options) format(s string) (string, error) {
 			attrs = append(attrs, a)
 		}
 		n.Attr = attrs
-		b.WriteString(tagText(n, false))
+		b.WriteString(tagText(n, false, false))
 	}
 	result := b.String()
 	if len(saved) > 0 {
@@ -311,7 +311,7 @@ func pretty(list []htmlPart) string {
 		if n.Data == "head" || n.Data == "body" {
 			b.WriteByte('\n')
 		}
-		tag := tagText(n, false)
+		tag := tagText(n, false, true)
 		if p.self && strings.HasSuffix(p.raw, "/>") {
 			tag = strings.TrimSuffix(tag, ">") + " />"
 		}

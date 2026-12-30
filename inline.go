@@ -90,11 +90,15 @@ func setAttr(n *html.Node, k, v string) {
 	}
 	n.Attr = append(n.Attr, html.Attribute{Key: k, Val: v})
 }
-func tagText(n *html.Node, empty bool) string {
+func tagText(n *html.Node, empty, xml bool) string {
 	var b strings.Builder
 	b.WriteString("<" + n.Data)
 	for _, a := range n.Attr {
-		b.WriteString(attr(a.Key, strings.ReplaceAll(a.Val, `"`, "&quot;")))
+		if a.Val == "" && !xml {
+			b.WriteString(" " + a.Key)
+		} else {
+			b.WriteString(attr(a.Key, strings.ReplaceAll(a.Val, `"`, "&quot;")))
+		}
 	}
 	if empty {
 		b.WriteByte('/')
@@ -222,9 +226,10 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 	for _, m := range matches {
 		add(m.declarations, 0, m.selector.Specificity())
 	}
-	slices.SortStableFunc(list, compareDeclarations)
+	orderedCSS := slices.Clone(list)
+	slices.SortStableFunc(orderedCSS, compareDeclarations)
 	var css []string
-	for _, d := range list {
+	for _, d := range orderedCSS {
 		css = append(css, d.key+": "+strings.ReplaceAll(d.value, `"`, "'")+";")
 	}
 	if len(css) > 0 {
@@ -326,7 +331,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			r.JuiceOptions.apply(n, matches)
 		}
 		empty := xml && (p.self || i+1 < len(list) && list[i+1].node == n)
-		out.WriteString(tagText(n, empty))
+		out.WriteString(tagText(n, empty, xml))
 		if out.Len() > r.Limits.MaxOutput {
 			return "", ErrLimit
 		}

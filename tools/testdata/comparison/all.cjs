@@ -23,7 +23,8 @@ async function result(source,options){
  try{const {html,errors}=await compile(source,options);return {html,errors:diagnostics(errors)}}
  catch(e){return {error:e.message,errors:diagnostics(e.errors)}}
 }
-;(async()=>{
+module.exports = generate
+if(require.main === module) (async()=>{
  for(let i=0;i<Number(process.argv[2]||100000);i++){
   const source=generate(i), options={actualPath:'/input.mjml',printerSupport:i%7===0,keepComments:i%4!==0}
   const outcomes=[]
