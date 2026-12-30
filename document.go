@@ -83,13 +83,6 @@ func (r *renderer) header(root *Node) {
 		case "mj-carousel":
 			r.err = errors.New("component.context.addComponentHeadSyle is not a function")
 			return
-		default:
-			if !isHeadComponent(n.Tag) {
-				if c := r.element(n, ""); c != nil {
-					c.index = -1
-					r.raw = append(r.raw, c.render())
-				}
-			}
 		case "mj-attributes":
 			for _, child := range n.Children {
 				dest, key := r.defaults, child.Tag
@@ -108,6 +101,13 @@ func (r *renderer) header(root *Node) {
 				maps.Copy(dest[key], child.Attributes)
 				if child.Tag == "mj-class" {
 					delete(dest[key], "name")
+				}
+			}
+		default:
+			if !isHeadComponent(n.Tag) {
+				if c := r.element(n, ""); c != nil {
+					c.index = -1
+					r.raw = append(r.raw, c.render())
 				}
 			}
 		}

@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"github.com/bowerbird-si/laravel-go-mjml"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // The reference CLI accepts an input before the flags and separate boolean
