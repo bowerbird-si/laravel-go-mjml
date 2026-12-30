@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run from the Go module root. Keep the reference installation isolated.
+set -euo pipefail
+root=$PWD
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R tools/testdata/comparison/. "$work/"
+go build -o "$work/check" "$work/compare.go"
+go build -o "$work/all" "$work/all.go"
+cd "$work"
+npm install --ignore-scripts --no-audit --no-fund mjml@5.4.1 mocha@11.7.5 chai@4.5.0 chai-spies@1.1.0
+git clone --quiet --depth 1 --branch v5.4.1 https://github.com/mjmlio/mjml.git upstream
+test "$(git -C upstream rev-parse HEAD)" = 1c434fcbfd042ddfcb9fa4e0496f7eedf1d90bc7
+cp -R upstream/packages/mjml/test suite/
+sed -i 's|../../mjml-core/lib/index|mjml-core|g;s/export function extractStyle/exports.extractStyle = function extractStyle/' suite/test/*.js
+node_modules/.bin/mocha --timeout 10000 'suite/test/*.test.js' --exclude '**/*include*.test.js' --exclude '**/*cli.test.js'
+./check 85 < upstream.jsonl
+node examples.cjs | ./check 49
+node attributes.cjs | ./check 851
+node all.cjs | ./all
+if [[ ${BENCH:-0} == 1 ]]; then
+  (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")
+  node bench/bench.cjs
+  cp bench/Cargo.toml.txt bench/Cargo.toml
+  cargo run --release --manifest-path bench/Cargo.toml
+fi

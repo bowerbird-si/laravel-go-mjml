@@ -1,0 +1,7 @@
+[package]
+name = "mjml-compare-local"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[dependencies]
+mrml = { version = "=7.0.0", default-features = false, features = ["parse", "render"] }
