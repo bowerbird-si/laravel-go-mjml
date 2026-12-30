@@ -4,12 +4,13 @@ package mjml
 import (
 	"errors"
 	"fmt"
-
-	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/htmlnano"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/beautify"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/htmlnano"
 )
 
 // Delimiters identify a template expression inside CSS.
@@ -24,10 +25,7 @@ type MinifyOptions struct {
 var ignoreMarker = regexp.MustCompile(`<!--\s*htmlmin:ignore\s*-->`)
 var ignorePair = regexp.MustCompile(`(?s)<!--\s*htmlmin:ignore\s*-->(.*?)<!--\s*htmlmin:ignore\s*-->`)
 var cssContext = regexp.MustCompile(`(?s)style="([^"]*)"|<style\b[^>]*>(.*?)</style\s*>`)
-var cssCombinator = regexp.MustCompile(`\s*([+~>])\s*`)
-var cssImportant = regexp.MustCompile(`\s*!important`)
-var cssComma = regexp.MustCompile(`,\s*`)
-var ws = regexp.MustCompile(`\s+`)
+var doctypeStart = regexp.MustCompile(`(?i)<!doctype\s`)
 
 func enabled(b *bool) bool { return b == nil || *b }
 
@@ -116,20 +114,14 @@ func (o Options) format(s string) (string, error) {
 			return "", err
 		}
 	}
-	pre := ""
 	if !o.Minify {
-		if i := strings.Index(s, "<!doctype html>"); i > 0 {
-			pre, s = s[:i], s[i:]
+		pre := ""
+		if m := doctypeStart.FindStringIndex(s); m != nil {
+			pre, s = s[:m[0]], s[m[0]:]
 		}
-	}
-	if !o.Minify {
-		list, err := parts(s, o.Limits.htmlDepth(), false, false)
+		formatted, err := beautify.HTML(s, o.Limits.MaxOutput-len(pre))
 		if err != nil {
-			return "", err
-		}
-		formatted, err := pretty(list, o.Limits.MaxOutput)
-		if err != nil {
-			return "", err
+			return "", ErrLimit
 		}
 		return restore(pre + formatted), nil
 	}
@@ -155,112 +147,6 @@ func (o Options) format(s string) (string, error) {
 		})
 	}
 	return restore(result), nil
-}
-
-func prettyCSS(s string, depth, limit int) (string, error) {
-	var b strings.Builder
-	line := func(v string) { b.WriteString("\n" + strings.Repeat("  ", depth) + v) }
-	start := 0
-	paren := 0
-	quote := rune(0)
-	for i, c := range s {
-		if b.Len() > limit {
-			return "", ErrLimit
-		}
-		if quote != 0 {
-			if c == quote {
-				quote = 0
-			}
-			continue
-		}
-		if c == '\'' || c == '"' {
-			quote = c
-			continue
-		}
-		if c == '(' {
-			paren++
-		} else if c == ')' && paren > 0 {
-			paren--
-		}
-		if paren > 0 {
-			continue
-		}
-		if c != '{' && c != '}' && c != ';' {
-			continue
-		}
-		item := strings.TrimSpace(s[start:i])
-		start = i + 1
-		if (item != "" || c == '{') && strings.HasSuffix(b.String(), "}") {
-			b.WriteByte('\n')
-		}
-		if strings.HasPrefix(item, "/*") && strings.HasSuffix(b.String(), ";") && c == '{' && !strings.Contains(item, "@media") && !strings.Contains(item, "@supports") {
-			b.WriteByte('\n')
-		}
-		for strings.HasPrefix(item, "/*") {
-			end := strings.Index(item, "*/")
-			if end < 0 {
-				break
-			}
-			line(item[:end+2])
-			item = strings.TrimSpace(item[end+2:])
-		}
-		if c == '{' {
-			selectors := cssSplit(item, ',')
-			if strings.HasSuffix(b.String(), ";") && !strings.HasPrefix(item, "@media") && !strings.HasPrefix(item, "@supports") || len(selectors) > 1 && strings.HasSuffix(b.String(), "{") {
-				b.WriteByte('\n')
-			}
-			for i := range selectors {
-				selectors[i] = cssCombinator.ReplaceAllString(strings.TrimSpace(selectors[i]), "$1")
-			}
-			line(strings.Join(selectors, ",\n"+strings.Repeat("  ", depth)) + " {")
-			if strings.HasPrefix(item, "@media") && strings.Contains(item, "yahoo") && !strings.Contains(item, ",") {
-				b.WriteByte('\n')
-			}
-			depth = min(depth+1, 128)
-			continue
-		}
-		if c == ';' {
-			item += ";"
-		}
-		if item != "" {
-			if k, v, ok := strings.Cut(item, ":"); ok && !strings.HasPrefix(item, "@") {
-				sep := ": "
-				if strings.Contains(v[:len(v)-len(strings.TrimLeft(v, " \t\n\r"))], "\n") {
-					sep = ":\n" + strings.Repeat("  ", depth+1)
-				}
-				item = strings.TrimSpace(k) + sep + strings.TrimSpace(v)
-			}
-			if !strings.HasPrefix(item, "@") {
-				item = cssComma.ReplaceAllString(item, ", ")
-			}
-			line(strings.TrimSpace(cssImportant.ReplaceAllString(item, " !important")))
-		}
-		if c == '}' {
-			depth = max(0, depth-1)
-			if strings.HasSuffix(b.String(), "{") {
-				b.WriteByte('}')
-			} else {
-				line("}")
-			}
-		}
-	}
-	if v := strings.TrimSpace(s[start:]); v != "" {
-		if strings.HasSuffix(b.String(), "}") {
-			b.WriteByte('\n')
-		}
-		for strings.HasPrefix(v, "/*") {
-			end := strings.Index(v, "*/")
-			if end < 0 {
-				break
-			}
-			line(v[:end+2])
-			v = strings.TrimSpace(v[end+2:])
-		}
-		if v != "" {
-			line(v)
-		}
-	}
-	return b.String(), nil
 }
 
 // Protect CSS expressions before rewriting declaration punctuation. Keep the

@@ -1,0 +1,49 @@
+{"src":"  a::before, b {\r#\\!: +}京0  :\n \n calc(1px + 20%);\nwidth\t:\tcalc(1px + 20%);\ncolor\t:\n \n =]\n/0@#[0{a;}  /* hello */ a::before, b {\r\n;/\\:!}\\\n  :  {{x}}}\r\n","want":"  a::before,\r  b {\r    #\\!: +\r  }\r\r  京0 : calc(1px + 20%);\r  width: calc(1px + 20%);\r\r  color:=] /0@#[0 {\r    a;\r  }\r\r  /* hello */\r  a::before,\r  b {\r    ;/\\: !\r  }\r\r  \\\r : {\r      {\r      x\r    }\r  }\r  }","fixture":false}
+{"src":"\r\n// test\n","want":"// test","fixture":false}
+{"src":"\n \n \t<'a(0>)b$@\t","want":"<'a(0>)b$@\t","fixture":false}
+{"src":" // test\n (a+// test\n\r\n","want":" // test\n (a+ // test","fixture":false}
+{"src":"  @supports (a:b) {@font-face  {\r\na : url(\"data:x;a=b\") }}  @font-face\t{\t--x :\n \n red;\r\n}  @supports (a:b) {@font-face { grid-template :0🙃'.)(,;\\<:,\t🙃/ ; }} ","want":"  @supports (a:b) {\r\n    @font-face {\r\n      a: url(\"data:x;a=b\")\r\n    }\r\n  }\r\n\r\n  @font-face {\r\n    --x:\r\n      red;\r\n  }\r\n\r\n  @supports (a:b) {\r\n    @font-face {\r\n      grid-template: 0🙃'.)(,;\\<:,\t🙃/ ; }} ","fixture":false}
+{"src":"\r\n@supports (a:b) {a{ \\\\京#🙃a:>(]\\00\f :\n \n 1px 2px !important;\r\n}}@supports (a:b) {div h1\n \n {\tcolor\n \n :\r\nurl( x.png );color\t: red; \t}} ","want":"@supports (a:b) {\r\n  a {\r\n    \\\\京#🙃a: >(]\\00 : 1px 2px !important;\r\n    }\r\n  }\r\n\r\n  @supports (a:b) {\r\n    div h1 {\r\n      color : url(x.png ); color: red;\r\n    }\r\n  }","fixture":false}
+{"src":"\t/* hello */\n \n ","want":"\t/* hello */","fixture":false}
+{"src":"  .< { \" *c\"$>]:\n \n ","want":"  .< {\n    \" *c\"$>]:","fixture":false}
+{"src":"  /* hello */\r\n","want":"  /* hello */","fixture":false}
+{"src":"\t@*!+\"\r\n/(\"\t]:\"\n a@[京  ","want":"\t@* !+\"\r\n /(\"\t]:\"\r\n\t  a@[京","fixture":false}
+{"src":"\t@supports (a:b) {@font-face {\n \n color:  calc(1px + 20%);}}'/b>  ","want":"\t@supports (a:b) {\n\t  @font-face {\n\t    color: calc(1px + 20%);\n\t  }\n\t}\n\n\t'/b>  ","fixture":false}
+{"src":"\r\n@page :first\t{\n \n grid-template :url(\"data:x;a=b\");   } ","want":"@page :first {\r\n  grid-template: url(\"data:x;a=b\");\r\n}","fixture":false}
+{"src":"\r\n/* hello */ /* hello */ /* hello */\t","want":"/* hello */\r\n/* hello */\r\n/* hello */","fixture":false}
+{"src":"\t\f{;@, +京.(  ","want":"\t{\n\t  ;\n\t  @, +京.(","fixture":false}
+{"src":"\t@supports (a:b) {)\r{b$[/\")>b[/\n \n {\r\ncolor:\n \n 12px;\na\n \n :  url(\"data:x;a=b\");\n  }} @page :first { font-family\n \n :\tcalc(1px + 20%)  } ","want":"\t@supports (a:b) {\r\t  ) {\r\t    b$[/\")>b[/\r\r\r\t      {\r\t      color:\r\t        12px;\r\t      a: url(\"data:x;a=b\");\r\t    }\r\t  }\r\r\t  @page :first {\r\t    font-family: calc(1px + 20%)\r\t  }","fixture":false}
+{"src":"\n \n @supports (a:b) {@page :first  {\r\ncolor\t:\turl( x.png );\nwidth\r\n: \"content\";\t}}  @supports (a:b) {/#\r*\n \n { grid-template: red;\n\t}}\n \n @page :first\r\n{\n \n --x :  url(\"data:x;a=b\")font-family\r\n:  calc(1px + 20%); color  :\t1px 2px !important;\t}","want":"@supports (a:b) {\n  @page :first {\n    color: url(x.png );\n    width: \"content\";\n  }\n}\n\n@supports (a:b) {\n  /# * {\n    grid-template: red;\n  }\n}\n\n@page :first {\n  --x: url(\"data:x;a=b\")font-family: calc(1px + 20%);\n  color: 1px 2px !important;\n}","fixture":false}
+{"src":"/* hello */ ","want":"/* hello */","fixture":false}
+{"src":"\t/* hello */ ","want":"\t/* hello */","fixture":false}
+{"src":"\r\n/* hello */\r\n","want":"/* hello */","fixture":false}
+{"src":"\r\n<0\r京a$!;京$[ { grid-template  :\r\nredgrid-template\t: calc(1px + 20%);grid-template  :\t1px 2px !important } /* hello */\n \n @supports (a:b) {<.{bb'\t{\n \n font-family :\"content\";\n\n \n }}\t","want":"<0 京a$ !;\r\n\r\n京$[ {\r\n  grid-template:\r\n    redgrid-template: calc(1px + 20%);\r\n  grid-template: 1px 2px !important\r\n}\r\n\r\n/* hello */\r\n@supports (a:b) {\r\n  <. {\r\n    bb'\t{\r\n\r\n    font-family: \"content\";\r\n  }\r\n}","fixture":false}
+{"src":" @supports (a:b) {a::before, b\t{\t--x :\"content\"; }}\t// test\n","want":" @supports (a:b) {\n\n   a::before,\n   b {\n     --x: \"content\";\n   }\n }\n\n // test","fixture":false}
+{"src":" c>/=,🙃\\\tb ","want":" c>/=,\n 🙃\\\tb","fixture":false}
+{"src":"\r\n')(\"aa'<\r bb\"*\t","want":"')(\"aa' < bb\"*\t","fixture":false}
+{"src":"\t/* hello */ \\}\"\ra京a京\r\t","want":"\t/* hello */\r\t\\}\"\r a京a京","fixture":false}
+{"src":"// test\n\n \n ","want":"// test","fixture":false}
+{"src":" @font-face\r\n{ color :\n \n \"content\"; }  ","want":" @font-face {\r\n   color:\r\n     \"content\";\r\n }","fixture":false}
+{"src":"  a::before, b\t{\n \n width :  red;\n  } ","want":"  a::before,\n  b {\n    width: red;\n  }","fixture":false}
+{"src":" a{\r\na  : {{x}};\n  }\n \n ","want":" a {\r\n   a : {\r\n       {\r\n       x\r\n     }\r\n   }\r\n\r\n   ;\r\n }","fixture":false}
+{"src":"\t// test\n\r\n/* hello */\r\n","want":"\t// test\n\t/* hello */","fixture":false}
+{"src":"\tdiv h1{grid-template\t:  {{x}}; font-family: 12px; \t}  // test\n\r\n","want":"\tdiv h1 {\n\t  grid-template: {\n\t      {\n\t      x\n\t    }\n\t  }\n\n\t  ;\n\t  font-family: 12px;\n\t}\n\n\t// test","fixture":false}
+{"src":" // test\n\n \n ","want":" // test","fixture":false}
+{"src":"div h1  {grid-template\r\n:\tcalc(1px + 20%); \r\n} ","want":"div h1 {\r\n  grid-template: calc(1px + 20%);\r\n}","fixture":false}
+{"src":"\n \n =';@})\t)@)= // test\n ","want":"=';@})\t)@)= // test","fixture":false}
+{"src":"@media screen and (min-width: 20px)\r\n{\tcolor\t:\r\ncalc(1px + 20%);--x\n \n :\n \n url(\"data:x;a=b\");\ncolor\n \n :  @=.['};)a!=$;\n}a::before, b {\n \n width : \"content\";a:  {{x}}  }// test\n\t","want":"@media screen and (min-width: 20px) {\r\n  color: calc(1px + 20%);\r\n  --x : url(\"data:x;a=b\");\r\n  color : @=.['};)a!=$;\r\n\r\n}\r\n\r\na::before, b {\r\n  width: \"content\";\r\n\r\n  a: {\r\n      {\r\n      x\r\n    }\r\n  }\r\n}\r\n\r\n// test","fixture":false}
+{"src":"\n \n )/🙃'[<=)\\\r'0🙃\t@supports (a:b) {@font-face  { font-family  :\n \n \"content\";\na\r\n:\r\n12px}}\r\n","want":")/🙃'[<=)\\\n' 0🙃 @supports (a:b) {\n  @font-face {\n    font-family:\n      \"content\";\n    a:\n      12px\n  }\n}","fixture":false}
+{"src":"@supports (a:b) {@font-face\n \n {\n \n width\n \n :\n \n url( x.png ); color\t:  {{x}};\n\t}} @page :first\n \n {\n \n font-family  : >]; font-family :\r\ncalc(1px + 20%);\ncolor\t: url( x.png ); }\t","want":"@supports (a:b) {\n  @font-face {\n    width:\n      url(x.png );\n\n    color: {\n        {\n        x\n      }\n    }\n\n    ;\n  }\n}\n\n@page :first {\n  font-family: >];\n  font-family:\n    calc(1px + 20%);\n  color: url(x.png );\n}","fixture":false}
+{"src":"\n \n @supports (a:b) {@page :first {\r\n,=京 $!b'+)[#!:\"\t\t:  \\].a\r;}}\n \n ","want":"@supports (a:b) {\n  @page :first {\n    ,\n    =京 $ !b'+)[#!:\"\t\t:  \\].a\n;\n  }\n}","fixture":false}
+{"src":" @page :first\r\n{  color\r\n:\n \n 0\n\f\f;\ngrid-template :\n \n red;  }\n \n a!!<[( 京{\n. 🙃]/ ","want":" @page :first {\r\n   color:\r\n     0;\r\n   grid-template:\r\n     red;\r\n }\r\n\r\n a ! !<[(京 {\r\n     . 🙃]/","fixture":false}
+{"src":"/* hello */@page :first  {\r\n--x :\n \n url( x.png );grid-template\n \n : var(--x, rgb(1,2,3));\n--x  : url( x.png );\n\t} /* hello */\t","want":"/* hello */\r\n@page :first {\r\n  --x:\r\n    url(x.png );\r\n  grid-template: var(--x, rgb(1, 2, 3));\r\n  --x: url(x.png );\r\n}\r\n\r\n/* hello */","fixture":false}
+{"src":"a::before, b  { grid-template :var(--x, rgb(1,2,3))\t}","want":"a::before,\nb {\n  grid-template: var(--x, rgb(1, 2, 3))\n}","fixture":false}
+{"src":"\n \n @supports (a:b) {#x > .a:hover {\n \n a : var(--x, rgb(1,2,3)); \n \n }}> \\)(\r=  @supports (a:b) {#x > .a:hover\t{\n \n a  :\n \n red;\n }}","want":"@supports (a:b) {\n  #x>.a:hover {\n    a: var(--x, rgb(1, 2, 3));\n  }\n}\n\n>\\)(=@supports (a:b) {\n    #x > .a:hover {\n      a : red;\n    }\n  }","fixture":false}
+{"src":"\n \n /* hello */ ","want":"/* hello */","fixture":false}
+{"src":"\t@page :first  {\twidth :\"content\"; \t}\ta {\n \n width\n \n : red;\nfont-family  : var(--x, rgb(1,2,3)); * :\"content\";\n \n }","want":"\t@page :first {\n\t  width: \"content\";\n\t}\n\n\ta {\n\t  width: red;\n\t  font-family: var(--x, rgb(1, 2, 3));\n\t  *: \"content\";\n\t}","fixture":false}
+{"src":" div h1 { font-family\n \n : calc(1px + 20%);\ncolor  : url( x.png );\n--x\n \n :\r\ncalc(1px + 20%);\n}'@🙃}+c","want":" div h1 {\n   font-family: calc(1px + 20%);\n   color: url(x.png );\n   --x:\n     calc(1px + 20%);\n }\n\n '@🙃}+c","fixture":false}
+{"src":"\t@supports (a:b) {a::before, b{a:  url(\"data:x;a=b\")\t}}  a::before, b{\r\ngrid-template : {{x}};\na\r\n:\t1px 2px !important;\n\t}  ","want":"\t@supports (a:b) {\r\n\r\n\t  a::before,\r\n\t  b {\r\n\t    a: url(\"data:x;a=b\")\r\n\t  }\r\n\t}\r\n\r\n\ta::before,\r\n\tb {\r\n\t  grid-template : {\r\n\t      {\r\n\t      x\r\n\t    }\r\n\t  }\r\n\r\n\t  ;\r\n\t  a: 1px 2px !important;\r\n\t}","fixture":false}
+{"src":"\r\n)$<}() // test\n @supports (a:b) {@page :first\t{  grid-template  :\t12px\n \n }}\r\n","want":")$<\r\n}\r\n\r\n() // test\r\n@supports (a:b) {\r\n  @page :first {\r\n    grid-template: 12px\r\n  }\r\n}","fixture":false}
+{"src":"\t/* hello */\n \n // test\n\n \n ","want":"\t/* hello */\n\t// test","fixture":false}
+{"src":" // test\n\r\n","want":" // test","fixture":false}
+{"src":"\n \n \n\t0\", /* hello */ @supports (a:b) {#x > .a:hover {\tcolor\n \n :\tcalc(1px + 20%);\na\r\n:\r\n{{x}}width\n \n : 1px 2px !important;\n }}","want":"0\", /* hello */ @supports (a:b) {#x > .a:hover {\tcolor\n\n: calc(1px + 20%);\n\na: {\n    {\n    x\n  }\n}\n\nwidth : 1px 2px !important;\n}\n}","fixture":false}
