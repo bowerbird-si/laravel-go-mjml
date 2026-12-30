@@ -40,6 +40,8 @@ func setAttr(n *html.Node, k, v string) {
 }
 
 type rule struct {
+	invalid      error
+	detached     *html.Node
 	raw          string
 	pseudo       string
 	selector     selector.Group
@@ -53,6 +55,11 @@ func (r *renderer) addSelector(n *Node) {
 	if n.Tag != "mj-selector" {
 		return
 	}
+	if len(n.Children) == 0 {
+		//lint:ignore ST1005 Keep the upstream diagnostic.
+		r.err = errors.New("Cannot read properties of undefined (reading 'filter')")
+		return
+	}
 	var attrs []html.Attribute
 	for _, c := range n.Children {
 		if k := c.Attributes["name"]; c.Tag == "mj-html-attribute" && k != "" {
@@ -61,6 +68,8 @@ func (r *renderer) addSelector(n *Node) {
 	}
 	if sel, err := selector.Parse(n.Attributes["path"], true); err == nil {
 		r.selectors = append(r.selectors, rule{selector: sel, attrs: attrs})
+	} else if len(attrs) > 0 {
+		r.selectors = append(r.selectors, rule{invalid: err})
 	}
 }
 
@@ -108,7 +117,13 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	if xml {
 		index := selector.Index(root)
 		for _, rule := range rules {
-			nodes, _ := index.Select(rule.selector)
+			if rule.invalid != nil {
+				return "", rule.invalid
+			}
+			nodes, err := index.Select(rule.selector)
+			if err != nil && len(rule.attrs) > 0 {
+				return "", err
+			}
 			for _, a := range rule.attrs {
 				for _, n := range nodes {
 					if !r.charge(len(a.Key) + len(a.Val)) {

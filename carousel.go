@@ -192,12 +192,16 @@ func (e *element) carousel() string {
 	if n > 0 && fallback == "" {
 		fallback = "\n    <!--[if mso]><![endif]-->\n  "
 	}
+	iconStyle := ""
+	if w, ok := a["icon-width"]; ok {
+		iconStyle = prop("width", w)
+	}
 	controls := func(direction, src string) string {
 		var labels strings.Builder
 		for i := range n {
 			j := strconv.Itoa(i + 1)
 			class := "mj-carousel-" + direction
-			labels.WriteString("<label" + attr("for", base+"-radio-"+j) + attr("class", class+" "+class+"-"+j) + " ><img" + attr("src", src) + attr("alt", direction) + attr("style", "display:block;width:"+a["icon-width"]+";height:auto;") + attr("width", num(intVal(a["icon-width"]))) + " /></label>")
+			labels.WriteString("<label" + attr("for", base+"-radio-"+j) + attr("class", class+" "+class+"-"+j) + " ><img" + attr("src", src) + attr("alt", direction) + attr("style", "display:block;"+iconStyle+"height:auto;") + attr("width", num(intVal(a["icon-width"]))) + " /></label>")
 			if labels.Len() > e.Limits.MaxOutput {
 				e.err = ErrLimit
 				return ""

@@ -267,7 +267,9 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		case html.EndTagToken:
 			// htmlparser2 emits the close event at the first delimiter
 			// after the name. The next event begins just past it.
+			end := offset
 			if i := strings.IndexAny(raw, " \t\n\r\f"); i >= 0 {
+				end -= len(raw) - i
 				trailingLines = strings.Count(raw[i+1:], "\n")
 			}
 			tag := event.Data
@@ -289,13 +291,25 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			}
 			for _, f := range stack[i:] {
 				if f == literal {
-					f.finishLiteral(src[:offset])
+					f.finishLiteral(src[:end])
 					literal = nil
 				} else if f.node != nil {
 					f.node.Content = f.text.String()
 				}
 			}
 			stack = stack[:i]
+		}
+	}
+	// An unfinished start tag can push a name on htmlparser2's stack
+	// before its attributes complete. Its close event still runs at EOF.
+	if literal != nil && strings.HasPrefix(src[offset:], "<") {
+		rest := src[offset+1:]
+		if i := strings.IndexAny(rest, " /\t\n\r\f"); i > 0 {
+			if name := strings.ToLower(rest[:i]); name != literal.tag {
+				if c, _ := p.definition(name); c.Ending {
+					literal = nil
+				}
+			}
 		}
 	}
 	for _, f := range stack {

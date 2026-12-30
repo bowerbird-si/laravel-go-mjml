@@ -97,7 +97,7 @@ func (r *renderer) element(n *Node, parent string) *element {
 		return nil
 	}
 	a := Attributes{}
-	if !r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent) {
+	if !r.inHead && (!r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent)) {
 		return nil
 	}
 	// Attribute types are looked up on a JavaScript object upstream.
@@ -118,7 +118,7 @@ func (r *renderer) element(n *Node, parent string) *element {
 	if a == nil {
 		a = Attributes{}
 	}
-	if !r.overlay(a, r.defaults["mj-all"]) {
+	if !r.inHead && !r.overlay(a, r.defaults["mj-all"]) {
 		return nil
 	}
 	maps.Copy(a, specified)

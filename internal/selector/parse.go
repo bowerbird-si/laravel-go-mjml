@@ -179,7 +179,10 @@ func (p *parser) pseudo() (filter, error) {
 	element := p.take(':')
 	f := filter{kind: ':', name: strings.ToLower(p.name())}
 	args := p.take('(')
-	if f.name == "" || p.depth > 32 {
+	if f.name == "" {
+		return f, errors.New("Expected name, found " + p.s[p.i-1:])
+	}
+	if p.depth > 32 {
 		return f, errInvalid
 	}
 	if element {
@@ -252,7 +255,11 @@ func Parse(s string, xml bool) (Group, error) {
 	p := parser{s: s, xml: xml}
 	g, err := p.group()
 	if p.i != len(s) {
-		return nil, errInvalid
+		//lint:ignore ST1005 Keep css-what diagnostics for MJML selectors.
+		if p.i == 0 {
+			return nil, errors.New("Empty sub-selector")
+		}
+		return nil, errors.New("Unmatched selector: " + s[p.i:])
 	}
 	return g, err
 }

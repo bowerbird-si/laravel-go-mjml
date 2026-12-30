@@ -2,6 +2,7 @@
 package selector
 
 import (
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ type node = html.Node
 type set map[*node]bool
 type document struct {
 	invalid bool
+	unknown string
 	nodes   []*node
 	index   map[*node]ordinal
 }
@@ -74,7 +76,11 @@ func members(nodes []*node) set {
 // Select returns matches in document order, once per element.
 func (d *document) Select(g Group) ([]*node, error) {
 	d.invalid = false
+	d.unknown = ""
 	result := d.selectGroup(g, d.nodes)
+	if d.unknown != "" {
+		return nil, errors.New("Unknown pseudo-class :" + d.unknown)
+	}
 	if d.invalid {
 		return nil, errInvalid
 	}
@@ -119,6 +125,9 @@ func (d *document) selectGroup(g Group, scope []*node) []*node {
 				} else if !impossible {
 					if f.kind == 'E' && stop == 51 || f.kind == '!' && f.procedure() < stop {
 						d.invalid = true
+						if f.kind == '!' {
+							d.unknown = f.name
+						}
 					}
 					if f.never() {
 						stop = min(stop, f.procedure())

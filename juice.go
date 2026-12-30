@@ -61,6 +61,8 @@ func juiceRules(css string, emit func(string, []mensch.Node)) {
 	}
 }
 
+var markupSelector = regexp.MustCompile(`^[^<]*<[a-zA-Z!][^>]*>`)
+
 func inlineRules(css string, xml bool) []rule {
 	var rules []rule
 	juiceRules(css, func(raw string, decls []mensch.Node) {
@@ -75,7 +77,14 @@ func inlineRules(css string, xml bool) []rule {
 		for _, p := range decls {
 			cost += len(p.Name) + len(p.Value) + 2
 		}
-		if sel, err := selector.Parse(host, xml); err == nil {
+		// Cheerio treats a markup selector as a detached fragment.
+		if markupSelector.MatchString(host) {
+			if fragment, err := dom.Parse(host, dom.Options{Version: 7, XML: xml}, 64); err == nil {
+				for n := fragment.FirstChild; n != nil; n = n.NextSibling {
+					rules = append(rules, rule{raw: raw, detached: n, declarations: decls, cost: cost})
+				}
+			}
+		} else if sel, err := selector.Parse(host, xml); err == nil {
 			rules = append(rules, rule{raw: raw, selector: sel, pseudo: pseudo, specificity: spec, declarations: decls, cost: cost})
 		}
 	})
@@ -410,7 +419,12 @@ func (r *renderer) inlineDocument(root *html.Node, rules []rule, matched map[str
 	pseudos := map[pseudoKey]*html.Node{}
 	index := selector.Index(root)
 	for id, rule := range rules {
-		nodes, _ := index.Select(rule.selector)
+		var nodes []*html.Node
+		if rule.detached != nil {
+			nodes = []*html.Node{rule.detached}
+		} else {
+			nodes, _ = index.Select(rule.selector)
+		}
 		for _, host := range nodes {
 			if strings.Contains(" head title base link style meta script noscript ", " "+strings.ToLower(host.Data)+" ") {
 				continue
