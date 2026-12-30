@@ -2,11 +2,13 @@
 package mjml
 
 import (
+	"slices"
+	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
 	"golang.org/x/net/html"
-	"slices"
-	"strings"
 )
 
 func (o JuiceOptions) keepSelector(n mensch.Node, pseudos bool) bool {
@@ -32,7 +34,7 @@ func (o JuiceOptions) keepSelector(n mensch.Node, pseudos bool) bool {
 
 func (o JuiceOptions) preserved(css string, pseudos bool) string {
 	rules := mensch.Parse(css)
-	if len(rules) > 0 && rules[0].Type == "comment" && strings.TrimSpace(rules[0].Text) == "juice ignore" {
+	if len(rules) > 0 && rules[0].Type == "comment" && jswhite.Trim(rules[0].Text) == "juice ignore" {
 		return "\n" + css + "\n"
 	}
 	var keep []string
@@ -40,7 +42,7 @@ func (o JuiceOptions) preserved(css string, pseudos bool) string {
 	for i := len(rules) - 1; i >= 0; i-- {
 		n := rules[i]
 		if n.Type == "comment" {
-			switch strings.TrimSpace(n.Text) {
+			switch jswhite.Trim(n.Text) {
 			case "juice end ignore":
 				block = i
 			case "juice start ignore":
@@ -61,9 +63,9 @@ func (o JuiceOptions) preserved(css string, pseudos bool) string {
 		if block != -1 {
 			continue
 		}
-		ignored := i > 0 && strings.TrimSpace(rules[i-1].Text) == "juice ignore next"
+		ignored := i > 0 && jswhite.Trim(rules[i-1].Text) == "juice ignore next"
 		for _, d := range n.Declarations {
-			if strings.TrimSpace(d.Text) == "juice ignore next" {
+			if jswhite.Trim(d.Text) == "juice ignore next" {
 				ignored = true
 			}
 		}

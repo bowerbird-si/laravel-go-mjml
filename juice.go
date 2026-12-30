@@ -3,13 +3,15 @@ package mjml
 
 import (
 	"errors"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
-	"golang.org/x/net/html"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
+	"golang.org/x/net/html"
 )
 
 // Juice consults comment nodes before expanding a selector group.
@@ -19,7 +21,7 @@ func juiceRules(css string, emit func(string, []mensch.Node)) {
 	for i := 0; i < len(rules); i++ {
 		n := rules[i]
 		if n.Type == "comment" {
-			switch strings.TrimSpace(n.Text) {
+			switch jswhite.Trim(n.Text) {
 			case "juice ignore":
 				if i == 0 {
 					return
@@ -39,7 +41,7 @@ func juiceRules(css string, emit func(string, []mensch.Node)) {
 		var decls []mensch.Node
 		skip := false
 		for _, d := range n.Declarations {
-			if d.Type == "comment" && strings.TrimSpace(d.Text) == "juice ignore next" {
+			if d.Type == "comment" && jswhite.Trim(d.Text) == "juice ignore next" {
 				skip = true
 			}
 			if d.Type != "property" {
@@ -273,7 +275,7 @@ func (el *styledElement) add(decls []mensch.Node, id int, spec [3]int, opts Juic
 }
 func withoutImportant(v string) string {
 	if strings.HasSuffix(v, "!important") {
-		return strings.TrimSpace(strings.TrimSuffix(v, "!important"))
+		return jswhite.Trim(strings.TrimSuffix(v, "!important"))
 	}
 	return v
 }
@@ -366,9 +368,9 @@ func (r *renderer) resolveValue(all styles, el *styledElement, value string, dep
 		}
 		out.WriteString(value[:i])
 		name, fallback, _ := strings.Cut(value[loc[1]:j], ",")
-		replacement := all.variable(el, strings.TrimSpace(name))
+		replacement := all.variable(el, jswhite.Trim(name))
 		if replacement == "" {
-			replacement = strings.TrimSpace(fallback)
+			replacement = jswhite.Trim(fallback)
 		}
 		if replacement != "" {
 			if !r.charge(len(replacement)) {

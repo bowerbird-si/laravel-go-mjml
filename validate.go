@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // Diagnostic identifies a validation problem in the source.
@@ -81,7 +83,7 @@ func (o Options) validate(n *Node, out []Diagnostic) []Diagnostic {
 	return out
 }
 
-var colorPattern = regexp.MustCompile(`(?i)^#([0-9a-f]{3}){1,2}$|rgb\(\d{1,3},\s?\d{1,3},\s?\d{1,3}\)|rgba\(\d{1,3},\s?\d{1,3},\s?\d{1,3},\s?\d(\.\d{1,3})?\)`)
+var colorPattern = regexp.MustCompile(`(?i)^#([0-9a-f]{3}){1,2}$|rgb\(\d{1,3},[` + jswhite.Class + `]?\d{1,3},[` + jswhite.Class + `]?\d{1,3}\)|rgba\(\d{1,3},[` + jswhite.Class + `]?\d{1,3},[` + jswhite.Class + `]?\d{1,3},[` + jswhite.Class + `]?\d(\.\d{1,3})?\)`)
 var digit = regexp.MustCompile(`\d`)
 var units = func() map[string]*regexp.Regexp {
 	result := map[string]*regexp.Regexp{}

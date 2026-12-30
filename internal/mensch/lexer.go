@@ -4,8 +4,9 @@ package mensch
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // Point is a one-based location in UTF-16 code units.
@@ -44,7 +45,7 @@ const (
 var atRules = []string{"media", "keyframes", "-webkit-keyframes", "-moz-keyframes", "-ms-keyframes", "-o-keyframes", "font-face", "import", "charset", "supports", "viewport", "namespace", "document", "-moz-document", "page"}
 
 func trim(v string) string {
-	return strings.TrimFunc(v, func(r rune) bool { return r == '\ufeff' || r != '\u0085' && unicode.IsSpace(r) })
+	return jswhite.Trim(v)
 }
 
 func lex(css string) []token {

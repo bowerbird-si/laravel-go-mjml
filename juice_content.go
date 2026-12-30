@@ -2,11 +2,13 @@
 package mjml
 
 import (
-	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
-	"golang.org/x/net/html"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
+	"golang.org/x/net/html"
 )
 
 // An element inherits the counter scope visible on its parent at the
@@ -32,7 +34,7 @@ func (c *counters) apply(decls []mensch.Node, global map[string]int) {
 		if d.Name != "counter-reset" && d.Name != "counter-increment" {
 			continue
 		}
-		fields := strings.Fields(d.Value)
+		fields := jswhite.Fields(d.Value)
 		for i := 0; i < len(fields); i++ {
 			key := fields[i]
 			incr := d.Name == "counter-increment"
@@ -88,8 +90,8 @@ func counterLabel(n int, style string) string {
 	return result
 }
 
-var contentImage = regexp.MustCompile(`(?i)^\s*url\s*\(\s*(.*?)\s*\)\s*$`)
-var contentFn = regexp.MustCompile(`(?i)(var|attr|counter)\s*\(\s*(.*?)\s*(,\s*(.*?)\s*)?\)`)
+var contentImage = regexp.MustCompile(`(?i)^[` + jswhite.Class + `]*url[` + jswhite.Class + `]*\([` + jswhite.Class + `]*(.*?)[` + jswhite.Class + `]*\)[` + jswhite.Class + `]*$`)
+var contentFn = regexp.MustCompile(`(?i)(var|attr|counter)[` + jswhite.Class + `]*\([` + jswhite.Class + `]*(.*?)[` + jswhite.Class + `]*(,[` + jswhite.Class + `]*(.*?)[` + jswhite.Class + `]*)?\)`)
 
 func (all styles) addContent(el *styledElement, counts *counters) {
 	prop := el.props["content"]

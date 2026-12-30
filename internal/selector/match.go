@@ -2,10 +2,12 @@
 package selector
 
 import (
-	"golang.org/x/net/html"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
 type node = html.Node
@@ -296,7 +298,7 @@ func position(nodes []*node, f filter) []*node {
 		}
 		return out
 	}
-	v, err := strconv.Atoi(integer.FindString(strings.TrimSpace(f.value)))
+	v, err := strconv.Atoi(integer.FindString(jswhite.Trim(f.value)))
 	if err != nil {
 		return nil
 	}
@@ -403,7 +405,7 @@ func (f filter) attr(n *node) bool {
 		case "|=":
 			return x == y || strings.HasPrefix(x, y+"-")
 		case "~=":
-			for token := range strings.FieldsSeq(x) {
+			for _, token := range jswhite.Fields(x) {
 				if token == y {
 					return true
 				}

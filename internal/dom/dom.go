@@ -4,9 +4,11 @@ package dom
 
 import (
 	"errors"
-	"golang.org/x/net/html"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
 var ErrLimit = errors.New("document exceeds tree limits")
@@ -46,7 +48,7 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 		// PostHTML ignores unregistered processing instructions. Its text
 		// callback appends to the previous string before whitespace collapse.
 		if o.SeparateRootText && t.kind == Directive {
-			if parts := strings.Fields(t.data); len(parts) == 0 || !strings.EqualFold(parts[0], "!doctype") {
+			if parts := jswhite.Fields(t.data); len(parts) == 0 || !strings.EqualFold(parts[0], "!doctype") {
 				continue
 			}
 			if parent != root {

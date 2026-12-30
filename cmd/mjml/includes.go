@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"github.com/bowerbird-si/laravel-go-mjml"
 )
 
@@ -51,7 +52,7 @@ func (cfg includeConfig) setup(o *mjml.Options) (func(), error) {
 		base = filepath.Dir(o.ActualPath)
 	}
 	var dirs []string
-	if strings.HasPrefix(strings.TrimSpace(cfg.extra), "[") {
+	if strings.HasPrefix(jswhite.Trim(cfg.extra), "[") {
 		if err := json.Unmarshal([]byte(cfg.extra), &dirs); err != nil {
 			return nil, err
 		}

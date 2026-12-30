@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // EmailTheme selects three- or six-digit hexadecimal colors. Empty values use defaults.
@@ -31,7 +33,7 @@ var hexColor = regexp.MustCompile(`(?i)^#([0-9a-f]{3}){1,2}$`)
 
 func webURL(v string) bool {
 	u, err := url.Parse(v)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && !strings.Contains(v, "\\") && strings.IndexFunc(v, unicode.IsControl) < 0 && strings.TrimSpace(v) == v
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && !strings.Contains(v, "\\") && strings.IndexFunc(v, unicode.IsControl) < 0 && jswhite.Trim(v) == v
 }
 func clean(s string) string {
 	return strings.Map(func(r rune) rune {

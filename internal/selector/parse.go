@@ -8,12 +8,14 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 var (
 	errInvalid    = errors.New("invalid CSS selector")
-	namePattern   = regexp.MustCompile(`^[^\\#]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\-\x{b0}-\x{10ffff}])+`)
-	escapePattern = regexp.MustCompile(`(?i)\\([\da-f]{1,6}\s?|\s|.)`)
+	namePattern   = regexp.MustCompile(`^[^\\#]?(?:\\(?:[\da-f]{1,6}[` + jswhite.Class + `]?|.)|[\w\-\x{b0}-\x{10ffff}])+`)
+	escapePattern = regexp.MustCompile(`(?i)\\([\da-f]{1,6}[` + jswhite.Class + `]?|[` + jswhite.Class + `]|.)`)
 )
 
 func decode(s string) string {
@@ -22,7 +24,7 @@ func decode(s string) string {
 	}
 	return escapePattern.ReplaceAllStringFunc(s, func(raw string) string {
 		x := raw[1:]
-		n, err := strconv.ParseUint(strings.TrimSpace(x), 16, 32)
+		n, err := strconv.ParseUint(jswhite.Trim(x), 16, 32)
 		if err != nil {
 			return x
 		}

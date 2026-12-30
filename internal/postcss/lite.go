@@ -5,7 +5,8 @@ package postcss
 import (
 	"regexp"
 	"strings"
-	"unicode"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // LiteOptions disables individual plugins in the lite preset.
@@ -35,7 +36,7 @@ func (s *Sheet) transform(parent *node, opts LiteOptions) error {
 		}
 		if !opts.KeepComments {
 			if n.kind == comment {
-				if !strings.HasPrefix(strings.TrimSpace(n.value[2:len(n.value)-2]), "!") {
+				if !strings.HasPrefix(jswhite.Trim(n.value[2:len(n.value)-2]), "!") {
 					remove()
 					continue
 				}
@@ -75,7 +76,7 @@ func (s *Sheet) transform(parent *node, opts LiteOptions) error {
 		}
 		if !opts.KeepWhitespace && n.kind != comment {
 			n.before = strings.Map(func(c rune) rune {
-				if unicode.IsSpace(c) || c == '\ufeff' {
+				if jswhite.Is(c) {
 					return -1
 				}
 				return c
@@ -152,7 +153,7 @@ func uncomment(s string, selector bool) string {
 	var out strings.Builder
 	start, depth := 0, 0
 	emit := func(end int) {
-		if part := strings.TrimSpace(s[start:end]); part != "" {
+		if part := jswhite.Trim(s[start:end]); part != "" {
 			if out.Len() > 0 {
 				out.WriteByte(' ')
 			}
@@ -194,7 +195,7 @@ func uncomment(s string, selector bool) string {
 	return out.String()
 }
 
-var ieHack = regexp.MustCompile(`\s*(\\9)\s*`)
+var ieHack = regexp.MustCompile(`[` + jswhite.Class + `]*(\\9)[` + jswhite.Class + `]*`)
 
 // Walk value-parser functions and separators. Operators within calc()
 // have different whitespace rules from ordinary value separators.
@@ -271,7 +272,7 @@ func normalize(s string) string {
 				if k < len(s) && s[k] != '"' && s[k] != '\'' {
 					end := stop(s, k, ')')
 					if end > 0 {
-						out.WriteString("(" + strings.TrimSpace(s[k:end-1]) + ")")
+						out.WriteString("(" + jswhite.Trim(s[k:end-1]) + ")")
 						i = end
 						nameStart = i
 						continue

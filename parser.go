@@ -4,12 +4,14 @@ package mjml
 import (
 	"errors"
 	"fmt"
-	"golang.org/x/net/html"
 	"io"
 	"io/fs"
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
 // Attributes maps case-sensitive attribute names to literal values.
@@ -146,7 +148,7 @@ func Parse(source string, o Options) (*Node, []Diagnostic, error) {
 func (f *frame) finishLiteral(src string) {
 	content := src[f.start:]
 	if end := strings.LastIndex(content, "</"+f.tag); end >= 0 {
-		f.node.Content = strings.TrimSpace(content[:end])
+		f.node.Content = jswhite.Trim(content[:end])
 	}
 }
 
@@ -197,10 +199,10 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		switch kind {
 		case html.TextToken:
 			if parent != nil && literal == nil {
-				parent.text.WriteString(strings.TrimSpace(raw))
+				parent.text.WriteString(jswhite.Trim(raw))
 			}
 		case html.CommentToken:
-			if literal == nil && parent != nil && !p.DropComments && strings.HasPrefix(raw, "<!--") {
+			if literal == nil && parent != nil && !p.DropComments && strings.HasPrefix(raw, "<!--") && len(raw) > 4 {
 				if p.Limits.MaxElements <= 0 {
 					return nil, fmt.Errorf("%w: elements", ErrLimit)
 				}
@@ -217,6 +219,9 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			}
 			name, _ := z.TagName()
 			tag := string(name)
+			if tag == "plaintext" {
+				z.NextIsNotRawText()
+			}
 			single := kind == html.SelfClosingTagToken || void[tag]
 			if literal != nil {
 				if !single {

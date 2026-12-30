@@ -4,6 +4,8 @@ package selector
 import (
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 var aliases = map[string]string{
@@ -20,7 +22,7 @@ var aliases = map[string]string{
 }
 
 func formula(s string) (int, int, bool) {
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ToLower(jswhite.Trim(s))
 	switch s {
 	case "even":
 		return 2, 0, true
@@ -59,12 +61,12 @@ func formula(s string) (int, int, bool) {
 		n = 1
 	}
 	a := k * n
-	s = strings.TrimSpace(s[1:])
+	s = jswhite.Trim(s[1:])
 	if s == "" {
 		return a, 0, true
 	}
 	k = sign()
-	s = strings.TrimSpace(s)
+	s = jswhite.Trim(s)
 	n, ok = number()
 	return a, k * n, ok && s == ""
 }
