@@ -65,6 +65,7 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
+	OnDeniedInclude func()
 	// FilePath names a directory in the loader namespace. IncludePath lists additional allowed directories.
 	FilePath                                           string
 	IncludePath                                        []string
@@ -216,6 +217,9 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				if parent != nil && !p.IgnoreIncludes && (p.Loader != nil || p.Partials != nil) {
 					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
 						if err == errDenied && !p.FailOnDeniedInclude {
+							if p.OnDeniedInclude != nil {
+								p.OnDeniedInclude()
+							}
 							parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", File: file, Line: ln, Content: "<!-- mj-include denied -->", Attributes: Attributes{}})
 							continue
 						}

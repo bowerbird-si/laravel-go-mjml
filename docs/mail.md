@@ -25,3 +25,11 @@ go run ./cmd/mjml -include-root ./partials -minify - < message.mjml
 ```
 
 The command reads stdin by default. It writes diagnostics to stderr. Validation exits with an error on diagnostics. Use `-json` for the tree and diagnostics, `-beautify` for indented output, and `-help` for the full list. Only enable includes for a trusted directory of regular template files.
+
+The command also accepts the MJML include flags. In this example the input directory and the shared directory are separate roots. Relative extra roots start at the working directory.
+
+```sh
+mjml templates/message.mjml -s --config.allowIncludes true --config.includePath '["shared"]'
+```
+
+With these flags a denied name writes a comment to the output and a warning to stderr. Use `-include-root` for one explicit directory with an error on denial. File watching and glob expansion stay with the invoking tool.

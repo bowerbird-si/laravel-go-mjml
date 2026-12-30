@@ -29,6 +29,17 @@ func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
 	f.SetOutput(diagnostics)
 	var o mjml.Options
 	var output, root string
+	var cfg includeConfig
+	var stdout bool
+	keepComments := true
+	f.BoolVar(&stdout, "s", false, "write to stdout")
+	f.BoolVar(&cfg.allow, "config.allowIncludes", false, "resolve includes from the input directory")
+	f.StringVar(&cfg.directory, "config.filePath", "", "template directory")
+	f.StringVar(&cfg.extra, "config.includePath", "", "additional include directory or JSON array")
+	f.BoolVar(&o.Minify, "config.minify", false, "minify HTML and CSS")
+	f.BoolVar(&o.Beautify, "config.beautify", false, "indent HTML and CSS")
+	f.BoolVar(&o.PrinterSupport, "config.printerSupport", false, "include print media rules")
+	f.BoolVar(&keepComments, "config.keepComments", true, "retain comments")
 	var validate, version, asJSON bool
 	f.StringVar(&output, "o", "", "write HTML to a file")
 	f.StringVar(&output, "output", "", "write HTML to a file")
@@ -45,6 +56,7 @@ func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
 	f.BoolVar(&version, "version", false, "print the compiler version")
 	f.IntVar(&o.Limits.MaxInput, "max-input", 4<<20, "input byte limit")
 	f.IntVar(&o.Limits.MaxOutput, "max-output", 32<<20, "HTML byte limit")
+	args = normalizeArgs(args)
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -71,6 +83,23 @@ func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
 		defer file.Close()
 		in = file
 		o.ActualPath = file.Name()
+	}
+	o.DropComments = o.DropComments || !keepComments
+	if stdout {
+		output = "-"
+	}
+	if cfg.allow {
+		if root != "" {
+			return errors.New("choose one include configuration")
+		}
+		closeRoots, err := cfg.setup(&o)
+		if err != nil {
+			return err
+		}
+		defer closeRoots()
+		o.OnDeniedInclude = func() {
+			fmt.Fprintf(diagnostics, "%s: Some mj-include paths were denied because they are outside the allowed directories.\n", filepath.Base(o.ActualPath))
+		}
 	}
 	if root != "" {
 		o.FailOnDeniedInclude = true

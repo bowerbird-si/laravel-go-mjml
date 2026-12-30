@@ -5,12 +5,14 @@ root=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R tools/testdata/comparison/. "$work/"
+go build -o "$work/go-mjml" ./cmd/mjml
 go build -o "$work/check" "$work/compare.go"
 go build -o "$work/all" "$work/all.go"
 cd "$work"
 npm install --ignore-scripts --no-audit --no-fund mjml@5.4.1 mocha@11.7.5 chai@4.5.0 chai-spies@1.1.0
 git clone --quiet --depth 1 --branch v5.4.1 https://github.com/mjmlio/mjml.git upstream
 test "$(git -C upstream rev-parse HEAD)" = 1c434fcbfd042ddfcb9fa4e0496f7eedf1d90bc7
+bash cli.sh
 cp -R upstream/packages/mjml/test suite/
 sed -i 's|../../mjml-core/lib/index|mjml-core|g;s/export function extractStyle/exports.extractStyle = function extractStyle/' suite/test/*.js
 node_modules/.bin/mocha --timeout 10000 'suite/test/*.test.js' --exclude '**/*cli.test.js'

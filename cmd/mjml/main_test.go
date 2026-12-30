@@ -33,3 +33,30 @@ func TestCLI(t *testing.T) {
 		t.Fatal("link outside include root")
 	}
 }
+
+func TestReferenceIncludeOptions(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"templates", "shared"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := filepath.Join(dir, "templates", "mail.mjml")
+	if err := os.WriteFile(src, []byte(`<mjml><mj-body><mj-include path="../shared/intro"/></mj-body></mjml>`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "shared", "intro"), []byte("<mj-raw>Welcome</mj-raw>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	args := []string{src, "-s", "--config.allowIncludes", "true", "--config.minify", "false"}
+	var out, diagnostics bytes.Buffer
+	if err := run(args, nil, &out, &diagnostics); err != nil || !strings.Contains(diagnostics.String(), "mail.mjml") || !strings.Contains(out.String(), "<!-- mj-include denied -->") {
+		t.Fatal(err, diagnostics.String())
+	}
+	out.Reset()
+	diagnostics.Reset()
+	if err := run(append(args, "--config.includePath", `["shared"]`), nil, &out, &diagnostics); err != nil || diagnostics.Len() != 0 || !strings.Contains(out.String(), "Welcome") {
+		t.Fatal(err, diagnostics.String())
+	}
+}
