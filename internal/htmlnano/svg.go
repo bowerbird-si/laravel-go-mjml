@@ -4,13 +4,12 @@ package htmlnano
 import (
 	"bytes"
 	"cmp"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/postcss"
-	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
 	"golang.org/x/net/html"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
+
 	"strings"
 )
 
@@ -48,10 +47,6 @@ func shortColor(v string) string {
 	return c
 }
 
-var svgReference = regexp.MustCompile(`url\(#[^)]*\)`)
-var svgNumber = regexp.MustCompile(`^[+-]?(?:\d*\.\d+|\d+)(?:[Ee][+-]?\d+)?(?:px)?$`)
-var svgMove = regexp.MustCompile(`^[mM][+-]?(?:\d*\.\d+|\d+)[ ,]+[+-]?(?:\d*\.\d+|\d+)$`)
-
 func svgID(n int) string {
 	const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	s := ""
@@ -61,24 +56,96 @@ func svgID(n int) string {
 	}
 	return s
 }
-func svgRefs(root *html.Node) map[string]string {
-	refs := map[string]string{}
-	add := func(id string) {
-		if refs[id] == "" {
-			refs[id] = svgID(len(refs))
+
+var svgReference = regexp.MustCompile(`\burl\(["']?#([^)"']+)["']?\)`)
+var svgTiming = regexp.MustCompile(`(\w+)\.[a-zA-Z]`)
+
+func references(k, v string, resolve func(string) string) string {
+	id := func(name string) string {
+		decoded, err := url.PathUnescape(name)
+		if err != nil {
+			return name
+		}
+		if s := resolve(decoded); s != "" {
+			return s
+		}
+		return name
+	}
+	if (k == "href" || strings.HasSuffix(k, ":href")) && strings.HasPrefix(v, "#") {
+		return "#" + id(v[1:])
+	}
+	if k == "begin" {
+		if m := svgTiming.FindStringSubmatchIndex(v); m != nil {
+			return v[:m[2]] + id(v[m[2]:m[3]]) + v[m[3]:]
 		}
 	}
+	if slices.Contains(spec.ReferencesProps, k) {
+		return svgReference.ReplaceAllStringFunc(v, func(m string) string {
+			a := strings.IndexByte(m, '#') + 1
+			b := len(m) - 1
+			if m[b-1] == '\'' || m[b-1] == '"' {
+				b--
+			}
+			return m[:a] + id(m[a:b]) + m[b:]
+		})
+	}
+	return v
+}
+func svgRefs(root *html.Node) map[string]string {
+	onlyDefs := true
+	for c := root.FirstChild; c != nil; c = c.NextSibling {
+		if c.Data != "defs" && strings.TrimSpace(c.Data) != "" && c.Type != html.CommentNode {
+			onlyDefs = false
+		}
+	}
+	if onlyDefs {
+		return nil
+	}
+	ids := map[string]bool{}
+	seen := map[string]bool{}
+	var order []string
+	collect := func(id string) string {
+		if !seen[id] {
+			order = append(order, id)
+			seen[id] = true
+		}
+		return ""
+	}
 	for n := range root.Descendants() {
-		if n.Data == "script" || n.Data == "style" {
+		if n.Type != html.ElementNode {
+			continue
+		}
+		if n.Data == "script" || n.Data == "style" && n.FirstChild != nil {
 			return nil
 		}
 		for _, a := range n.Attr {
-			if (a.Key == "href" || a.Key == "xlink:href") && strings.HasPrefix(a.Val, "#") {
-				add(a.Val[1:])
+			if strings.HasPrefix(a.Key, "on") {
+				return nil
 			}
-			for _, v := range svgReference.FindAllString(a.Val, -1) {
-				add(v[5 : len(v)-1])
+			references(a.Key, a.Val, collect)
+		}
+		if id := attr(n, "id"); id != "" {
+			if ids[id] {
+				del(n, "id")
+			} else {
+				ids[id] = true
 			}
+		}
+	}
+	refs := map[string]string{}
+	next := 0
+	for _, id := range order {
+		if !ids[id] {
+			continue
+		}
+		for {
+			short := svgID(next)
+			next++
+			if seen[short] && !ids[short] {
+				continue
+			}
+			refs[id] = short
+			break
 		}
 	}
 	return refs
@@ -86,10 +153,7 @@ func svgRefs(root *html.Node) map[string]string {
 func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 	out := n.Attr[:0]
 	for _, a := range n.Attr {
-		k, v := a.Key, strings.TrimSpace(a.Val)
-		if n.Data == "svg" && !slices.Contains(tables.SVGAttrs, k) && !strings.Contains(k, ":") && k != "xmlns" && k != "role" && !strings.HasPrefix(k, "data-") && !strings.HasPrefix(k, "aria-") {
-			continue
-		}
+		k, v := a.Key, white.ReplaceAllString(strings.TrimSpace(a.Val), " ")
 		if k == "style" {
 			v = svgInline(v)
 		}
@@ -103,28 +167,19 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 				if v == "" {
 					continue
 				}
-			case "href", "xlink:href":
-				if strings.HasPrefix(v, "#") {
-					v = "#" + refs[v[1:]]
-				}
+			default:
+				v = references(k, v, func(id string) string { return refs[id] })
 			}
-			v = svgReference.ReplaceAllStringFunc(v, func(m string) string { return "url(#" + refs[m[5:len(m)-1]] + ")" })
 		}
-		switch k {
-		case "color", "fill", "stroke", "stop-color", "flood-color", "lighting-color":
+		v = numeric(k, v)
+		if slices.Contains(spec.ColorsProps, k) {
 			v = shortColor(v)
-			if k == "fill" && v == "#000" && n.Parent != nil && attr(n.Parent, "fill") == "" {
-				continue
-			}
-		case "width", "height", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "font-size", "stroke-width", "opacity":
-			if svgNumber.MatchString(v) {
-				if num, err := strconv.ParseFloat(strings.TrimSuffix(v, "px"), 64); err == nil {
-					v = strconv.FormatFloat(num, 'f', -1, 64)
-					if v == "0" && k != "font-size" && k != "width" && k != "height" && k != "stroke-width" && n.Data != "text" {
-						continue
-					}
-				}
-			}
+		}
+		if !allowed(n, k, v) {
+			continue
+		}
+		if n.Data == "g" && slices.Contains(spec.AttrsGroups["presentation"], k) && !slices.Contains(spec.InheritableAttrs, k) && !slices.Contains(spec.PresentationNonInheritableGroupAttrs, k) {
+			continue
 		}
 		a.Val = v
 		out = append(out, a)
@@ -138,7 +193,19 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 	return out
 }
 func hidden(n *html.Node) bool {
-	if attr(n, "display") == "none" || attr(n, "opacity") == "0" {
+	if attr(n, "visibility") == "hidden" {
+		visible := false
+		for c := range n.Descendants() {
+			if attr(c, "visibility") == "visible" {
+				visible = true
+				break
+			}
+		}
+		if !visible {
+			return true
+		}
+	}
+	if styleValue(n, "display") == "none" && n.Data != "marker" || styleValue(n, "opacity") == "0" && !has(n, "id") && !inGroup(n, "nonRendering") {
 		return true
 	}
 	switch n.Data {
@@ -146,12 +213,15 @@ func hidden(n *html.Node) bool {
 		return true
 	case "path":
 		d := strings.TrimSpace(attr(n, "d"))
-		return d == "" || svgMove.MatchString(d) && !has(n, "marker-start") && !has(n, "marker-end")
+		count := len(parsePath(d))
+		return count == 0 || count == 1 && !has(n, "marker-start") && !has(n, "marker-end")
 	case "circle":
-		return attr(n, "r") == "0"
+		return n.FirstChild == nil && attr(n, "r") == "0"
 	case "ellipse":
 		return attr(n, "rx") == "0" || attr(n, "ry") == "0"
-	case "rect", "image":
+	case "polyline", "polygon":
+		return !has(n, "points")
+	case "rect", "image", "pattern":
 		return attr(n, "width") == "0" || attr(n, "height") == "0"
 	}
 	return false
@@ -160,7 +230,13 @@ func hidden(n *html.Node) bool {
 var nonXML = regexp.MustCompile(`&[[:alpha:]][[:alnum:]]*;`)
 
 func svg(root *html.Node) (string, bool) {
+	if !validNS(root) {
+		return "", false
+	}
 	for n := range root.Descendants() {
+		if !validNS(n) {
+			return "", false
+		}
 		if n.Type == html.TextNode && n.Parent.Data != "script" {
 			for _, e := range nonXML.FindAllString(n.Data, -1) {
 				switch e {
@@ -171,106 +247,62 @@ func svg(root *html.Node) (string, bool) {
 			}
 		}
 	}
-	svgStyles(root)
-	refs := svgRefs(root)
-	var b bytes.Buffer
-	var write func(*html.Node, bool)
-	write = func(n *html.Node, preserve bool) {
-		if n.Type != html.ElementNode {
-			if n.Type != html.TextNode {
+	last := ""
+	for pass := 0; pass < 10; pass++ {
+		svgStyles(root)
+		svgClean(root)
+		var b bytes.Buffer
+		var write func(*html.Node, bool)
+		write = func(n *html.Node, preserve bool) {
+			if n.Type != html.ElementNode {
+				if n.Type != html.TextNode {
+					return
+				}
+				v := n.Data
+				if !preserve {
+					v = strings.TrimSpace(v)
+				}
+				if n.Parent.Data == "style" {
+					v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
+				}
+				b.WriteString(v)
 				return
 			}
-			v := n.Data
-			if !preserve {
-				v = strings.TrimSpace(v)
+			if n != root && hidden(n) {
+				return
 			}
-			if n.Parent.Data == "style" {
-				v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
+			switch n.Data {
+			case "text", "tspan", "textPath", "title", "a":
+				preserve = true
 			}
-			b.WriteString(v)
-			return
-		}
-		if n != root && hidden(n) {
-			return
-		}
-		switch n.Data {
-		case "text", "tspan", "textPath", "script":
-			preserve = true
-		}
-		if n.Data == "ellipse" && attr(n, "rx") == attr(n, "ry") && has(n, "rx") {
-			n.Data = "circle"
-			n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { return a.Key == "ry" })
-			for i := range n.Attr {
-				if n.Attr[i].Key == "rx" {
-					n.Attr[i].Key = "r"
-				}
+			b.WriteString("<" + n.Data)
+			for _, a := range n.Attr {
+				b.WriteString(" " + a.Key + `="` + strings.ReplaceAll(a.Val, `"`, "&quot;") + `"`)
 			}
-		}
-		b.WriteString("<" + n.Data)
-		for _, a := range svgAttrs(n, refs) {
-			b.WriteString(" " + a.Key + `="` + strings.ReplaceAll(a.Val, `"`, "&quot;") + `"`)
-		}
-		if n.FirstChild == nil {
-			b.WriteString("/>")
-			return
-		}
-		b.WriteByte('>')
-		start := b.Len()
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			write(c, preserve)
-		}
-		if start == b.Len() {
+			if n.FirstChild == nil {
+				b.WriteString("/>")
+				return
+			}
+			b.WriteByte('>')
+			start := b.Len()
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				write(c, preserve)
+			}
+			if start == b.Len() {
 
-			b.Truncate(start - 1)
-			b.WriteString("/>")
-		} else {
-			b.WriteString("</" + n.Data + ">")
-		}
-	}
-	write(root, false)
-	return b.String(), true
-}
-
-// The default SVG stylesheet pass removes rules for elements, IDs and
-// classes that are absent from this document. Keep dynamic selectors.
-func svgStyles(root *html.Node) {
-	var styles []*html.Node
-	for n := range root.Descendants() {
-		if n.Data == "script" {
-			return
-		}
-		if n.Data == "style" && n.FirstChild != nil {
-			styles = append(styles, n)
-		}
-	}
-	if len(styles) == 0 {
-		return
-	}
-	index := selector.Index(root)
-	for _, n := range styles {
-		css := strings.TrimSpace(n.FirstChild.Data)
-		css = strings.TrimSuffix(strings.TrimPrefix(css, "<![CDATA["), "]]>")
-		tree, err := postcss.Parse(css)
-		if err != nil {
-			continue
-		}
-		tree.FilterRules(func(s string) bool {
-			if strings.Contains(s, ":") {
-				return true
+				b.Truncate(start - 1)
+				b.WriteString("/>")
+			} else {
+				b.WriteString("</" + n.Data + ">")
 			}
-			group, err := selector.Parse(s, true)
-			if err != nil {
-				return true
-			}
-			nodes, err := index.Select(group)
-			return err != nil || len(nodes) > 0
-		})
-		if value := tree.String(); value == "" {
-			n.Parent.RemoveChild(n)
-		} else {
-			setText(n, value)
 		}
+		write(root, false)
+		if pass > 0 && b.Len() >= len(last) {
+			return b.String(), true
+		}
+		last = b.String()
 	}
+	return last, true
 }
 
 var cssColor = regexp.MustCompile(`(?i)rgba?\([0-9.,% ]+\)|#[a-f0-9]{3,8}\b`)
@@ -326,7 +358,7 @@ func svgDeclaration(key, value string) string {
 	for i, v := range parts {
 		if m := cssDimension.FindStringSubmatch(v); m != nil {
 			if num, err := strconv.ParseFloat(m[1], 64); err == nil {
-				v = strconv.FormatFloat(num, 'f', -1, 64)
+				v = svgFloat(num)
 				if num != 0 || m[2] == "%" {
 					v += m[2]
 				}
@@ -347,23 +379,4 @@ func svgDeclaration(key, value string) string {
 		}
 	}
 	return strings.Join(parts, " ")
-}
-func svgInline(value string) string {
-	rules := mensch.Parse("a{" + value + "}")
-	if len(rules) != 1 {
-		return value
-	}
-	var fields []string
-	seen := map[string]bool{}
-	for _, d := range rules[0].Declarations {
-		if d.Type != "property" || d.Name == "" {
-			return value
-		}
-		item := d.Name + ":" + svgDeclaration(d.Name, d.Value)
-		if !seen[item] {
-			fields = append(fields, item)
-			seen[item] = true
-		}
-	}
-	return strings.Join(fields, ";")
 }

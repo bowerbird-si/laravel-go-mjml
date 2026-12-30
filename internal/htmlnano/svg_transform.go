@@ -1,0 +1,287 @@
+// Adapted from SVGO 4.1.0 _transforms and convertTransform (MIT).
+package htmlnano
+
+import (
+	"golang.org/x/net/html"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type matrix [6]float64
+
+var identity = matrix{1, 0, 0, 1, 0, 0}
+
+func (m matrix) point(x, y float64) (float64, float64) {
+	return m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]
+}
+func (m matrix) mul(b matrix) matrix {
+	x, y := m.point(b[4], b[5])
+	return matrix{m[0]*b[0] + m[2]*b[1], m[1]*b[0] + m[3]*b[1], m[0]*b[2] + m[2]*b[3], m[1]*b[2] + m[3]*b[3], x, y}
+}
+
+var transforms = regexp.MustCompile(`(translate|rotate|scale|skewX|skewY|matrix)\s*\(([^)]*)\)`)
+
+func transform(s string) (matrix, bool) {
+	m := identity
+	matches := transforms.FindAllStringSubmatch(s, -1)
+	for _, p := range matches {
+		var a []float64
+		for rest := strings.TrimSpace(p[2]); rest != ""; {
+			tok := number.FindString(rest)
+			x, err := strconv.ParseFloat(tok, 64)
+			if err != nil || len(a) >= 6 {
+				return identity, false
+			}
+			a = append(a, x)
+			rest = strings.TrimLeft(rest[len(tok):], " ,\t\n\r")
+		}
+		if len(a) == 0 {
+			return identity, false
+		}
+		t := identity
+		switch p[1] {
+		case "matrix":
+			if len(a) != 6 {
+				return identity, false
+			}
+			copy(t[:], a)
+		case "translate":
+			t[4] = a[0]
+			if len(a) > 1 {
+				t[5] = a[1]
+			}
+		case "scale":
+			t[0], t[3] = a[0], a[0]
+			if len(a) > 1 {
+				t[3] = a[1]
+			}
+		case "rotate":
+			sin, cos := math.Sincos(a[0] * math.Pi / 180)
+			t = matrix{cos, sin, -sin, cos, 0, 0}
+			if len(a) == 3 {
+				t[4] = a[1]*(1-cos) + a[2]*sin
+				t[5] = a[2]*(1-cos) - a[1]*sin
+			}
+		case "skewX":
+			t[2] = math.Tan(a[0] * math.Pi / 180)
+		case "skewY":
+			t[1] = math.Tan(a[0] * math.Pi / 180)
+		}
+		m = m.mul(t)
+	}
+	return m, len(matches) > 0
+}
+func pathTransform(n *html.Node, path []segment) matrix {
+	m, ok := transform(attr(n, "transform"))
+	if !ok || has(n, "id") || has(n, "style") || has(n, "class") {
+		return identity
+	}
+	for _, a := range n.Attr {
+		if strings.Contains(a.Val, "url(") {
+			return identity
+		}
+	}
+	if m[0] != 1 || m[3] != 1 || m[1] != 0 || m[2] != 0 {
+		for _, p := range path {
+			if p.cmd|32 == 'a' && (math.Abs(m[0]) != math.Abs(m[3]) || math.Abs(m[1]) != math.Abs(m[2])) {
+				return identity
+			}
+		}
+		if stroke := inherited(n, "stroke"); stroke != "" && stroke != "none" {
+			if math.Abs(m[0]) != math.Abs(m[3]) || math.Abs(m[1]) != math.Abs(m[2]) {
+				return identity
+			}
+			if scale := math.Hypot(m[0], m[1]); scale != 1 && attr(n, "vector-effect") != "non-scaling-stroke" {
+				width := inherited(n, "stroke-width")
+				if width == "" {
+					width = "1"
+				}
+				x, err := strconv.ParseFloat(width, 64)
+				if err != nil {
+					return identity
+				}
+				put(n, "stroke-width", svgFloat(x*scale))
+				for _, k := range []string{"stroke-dasharray", "stroke-dashoffset"} {
+					if v := attr(n, k); v != "" {
+						put(n, k, dashNumbers.ReplaceAllStringFunc(v, func(s string) string { x, _ := strconv.ParseFloat(s, 64); return svgFloat(x * scale) }))
+					}
+				}
+			}
+		}
+	}
+	for _, p := range path {
+		if p.cmd|32 == 'a' {
+			scale := math.Hypot(m[0], m[1])
+			p.args[0] *= scale
+			p.args[1] *= scale
+			if m[0]*m[3] < m[1]*m[2] {
+				p.args[4] = 1 - p.args[4]
+			}
+		}
+	}
+	del(n, "transform")
+	return m
+}
+func rounded(x float64, d int) float64 {
+	p := math.Pow10(d)
+	if d == 0 {
+		return math.Floor(x + .5)
+	}
+	if x == math.Floor(x*p+.5)/p {
+		return x
+	}
+	fixed := func(v float64, k int) float64 {
+		z, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', k, 64), 64)
+		return z
+	}
+	y := fixed(x, d-1)
+	if fixed(math.Abs(y-x), d+1) >= 1/p {
+		return fixed(x, d)
+	}
+	return y
+}
+func transformString(name string, data ...float64) string {
+	var parts []string
+	for _, v := range data {
+		if v == 0 {
+			v = 0
+		}
+		s := strconv.FormatFloat(v, 'f', -1, 64)
+		if strings.HasPrefix(s, "0.") {
+			s = s[1:]
+		} else if strings.HasPrefix(s, "-0.") {
+			s = "-" + s[2:]
+		}
+		parts = append(parts, s)
+	}
+	return name + "(" + strings.Join(parts, " ") + ")"
+}
+
+// Consider both QR decompositions, starting with either column of the
+// linear part. A translation followed by rotation has a fixed center.
+func decompose(m matrix, second bool, precision, angle int) string {
+	a, b, c, d, tx, ty := m[0], m[1], m[2], m[3], m[4], m[5]
+	det := a*d - b*c
+	sx := math.Hypot(a, b)
+	sy := det / sx
+	r := math.Atan2(b, a)
+	skew := math.Atan((a*c + b*d) / (a*a + b*b))
+	axis := "skewX"
+	if second {
+		sy = math.Hypot(c, d)
+		sx = det / sy
+		r = math.Pi/2 - math.Copysign(math.Acos(-c/sy), d)
+		skew = math.Atan((a*c + b*d) / (c*c + d*d))
+		axis = "skewY"
+	}
+	deg := rounded(r*180/math.Pi, angle)
+	x, y := rounded(tx, 3), rounded(ty, 3)
+	sx, sy = rounded(sx, precision), rounded(sy, precision)
+	var out string
+	if deg == 180 || deg == -180 {
+		deg = 0
+		sx, sy = -sx, -sy
+	}
+	if deg != 0 {
+		if x != 0 || y != 0 {
+			sn, cs := math.Sincos(r)
+			f := 1 - cs
+			cy := (f*ty + sn*tx) / (f*f + sn*sn)
+			cx := (tx - sn*cy) / f
+			out = transformString("rotate", deg, rounded(cx, 3), rounded(cy, 3))
+		} else {
+			out = transformString("rotate", deg)
+		}
+	} else if y != 0 {
+		out = transformString("translate", x, y)
+	} else if x != 0 {
+		out = transformString("translate", x)
+	}
+	if sx != 1 || sy != 1 {
+		if sx == sy {
+			out += transformString("scale", sx)
+		} else {
+			out += transformString("scale", sx, sy)
+		}
+	}
+	if k := rounded(skew*180/math.Pi, angle); k != 0 {
+		out += transformString(axis, k)
+	}
+	return out
+}
+func simplifyTransform(n *html.Node, k string) {
+	v := attr(n, k)
+	if v == "" {
+		return
+	}
+	m, ok := transform(v)
+	if !ok {
+		return
+	}
+	precision, angle := 5, 3
+	matches := transforms.FindAllStringSubmatch(v, -1)
+	if len(matches) == 1 && matches[0][1] != "matrix" {
+		name := matches[0][1]
+		var vals []float64
+		for _, part := range svgSeparator.Split(strings.TrimSpace(matches[0][2]), -1) {
+			num, err := strconv.ParseFloat(part, 64)
+			if err != nil {
+				return
+			}
+			p := 3
+			if name == "scale" {
+				p = 5
+			}
+			vals = append(vals, rounded(num, p))
+		}
+		if len(vals) == 2 && (name == "scale" && vals[0] == vals[1] || name == "translate" && vals[1] == 0) {
+			vals = vals[:1]
+		}
+		if len(vals) == 1 && (name == "scale" && vals[0] == 1 || name != "scale" && vals[0] == 0) {
+			del(n, k)
+		} else {
+			put(n, k, transformString(name, vals...))
+		}
+		return
+	}
+	if len(matches) == 1 {
+		digits, frac := 0, 0
+		for _, v := range m[:4] {
+			s := strconv.FormatFloat(math.Abs(v), 'f', -1, 64)
+			_, f, _ := strings.Cut(s, ".")
+			frac = max(frac, len(f))
+			digits = max(digits, len(strings.ReplaceAll(s, ".", "")))
+		}
+		if frac != 0 {
+			precision = min(precision, frac)
+		}
+		angle = max(0, min(3, digits-2))
+	}
+	r := m
+	for i := range r {
+		p := precision
+		if i >= 4 {
+			p = 3
+		}
+		r[i] = rounded(r[i], p)
+	}
+	best := transformString("matrix", r[:]...)
+	if m[0]*m[3] != m[1]*m[2] {
+		u, v := decompose(m, false, precision, angle), decompose(m, true, precision, angle)
+		if len(v) < len(u) {
+			u = v
+		}
+		if len(u) <= len(best) {
+			best = u
+		}
+	}
+	if best == "" {
+		del(n, k)
+	} else {
+		put(n, k, best)
+	}
+}
+
+var dashNumbers = regexp.MustCompile(`[+-]?(?:\d*\.)?\d+`)
