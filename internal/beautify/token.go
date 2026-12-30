@@ -4,6 +4,8 @@ package beautify
 import (
 	"regexp"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 const (
@@ -35,8 +37,8 @@ var endTag = map[string]*regexp.Regexp{
 	"pre":      regexp.MustCompile(`(?i)</pre[\t\n ]*>`),
 	"textarea": regexp.MustCompile(`(?i)</textarea[\t\n ]*>`),
 }
-var htmlIgnore = regexp.MustCompile(`<!--\s*beautify\s+ignore:start\s*-->`)
-var htmlResume = regexp.MustCompile(`<!--\s*beautify\s+ignore:end\s*-->`)
+var htmlIgnore = regexp.MustCompile(`<!--[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:start[` + jswhite.Class + `]*-->`)
+var htmlResume = regexp.MustCompile(`<!--[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:end[` + jswhite.Class + `]*-->`)
 
 func commentEnd(s string, i int) int {
 	switch {

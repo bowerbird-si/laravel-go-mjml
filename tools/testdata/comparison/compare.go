@@ -43,10 +43,9 @@ func (fonts *fontList) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-type report struct{ Total, Exact, HTML, Diagnostics, Failures, ReferenceTypeErrors, ScriptOnly int }
+type report struct{ Total, Exact, HTML, Diagnostics, Failures, ReferenceTypeErrors int }
 
 func main() {
-	scripts := 0
 	reports := map[string]*report{}
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 1024*1024), 32<<20)
@@ -55,17 +54,17 @@ func main() {
 	enc.SetEscapeHTML(false)
 	for sc.Scan() {
 		var c struct {
-			Source, HTML, Error, ScriptAlternative string
-			Mode                                   string
-			I                                      int
-			Focus                                  []string
-			Preprocess, Skeleton, Presets          bool
-			Valid                                  *bool
-			Partials                               map[string]string
-			Base                                   string
-			Allowed                                []string
-			Errors                                 []mjml.Diagnostic
-			Options                                struct {
+			Source, HTML, Error           string
+			Mode                          string
+			I                             int
+			Focus                         []string
+			Preprocess, Skeleton, Presets bool
+			Valid                         *bool
+			Partials                      map[string]string
+			Base                          string
+			Allowed                       []string
+			Errors                        []mjml.Diagnostic
+			Options                       struct {
 				PrinterSupport bool
 				Fonts          fontList
 				ActualPath     string
@@ -140,13 +139,12 @@ func main() {
 			stats.ReferenceTypeErrors++
 		}
 		same := true
-		scriptOnly := res.HTML != c.HTML && c.ScriptAlternative != "" && res.HTML == c.ScriptAlternative
 		if msg != c.Error {
 			fail++
 			stats.Failures++
 			same = false
 		}
-		if res.HTML != c.HTML && !scriptOnly {
+		if res.HTML != c.HTML {
 			html++
 			stats.HTML++
 			same = false
@@ -155,11 +153,6 @@ func main() {
 			issues++
 			stats.Diagnostics++
 			same = false
-		}
-		if same && scriptOnly {
-			stats.ScriptOnly++
-			scripts++
-			continue
 		}
 		if same {
 			exact++
@@ -185,8 +178,8 @@ func main() {
 			panic(err)
 		}
 	}
-	fmt.Fprintln(os.Stderr, count, "documents", exact, "exact", scripts, "script only", html, "HTML", issues, "diagnostics", fail, "failures")
-	if count != exact+scripts || html != 0 || issues != 0 || fail != 0 || len(os.Args) != 2 || fmt.Sprint(count) != os.Args[1] {
+	fmt.Fprintln(os.Stderr, count, "documents", exact, "exact", html, "HTML", issues, "diagnostics", fail, "failures")
+	if count != exact || html != 0 || issues != 0 || fail != 0 || len(os.Args) != 2 || fmt.Sprint(count) != os.Args[1] {
 		os.Exit(1)
 	}
 }

@@ -12,11 +12,12 @@ npm install --ignore-scripts --no-audit --no-fund js-beautify@2.0.3
 git init -q upstream
 git -C upstream fetch --quiet --depth=1 https://github.com/beautifier/js-beautify.git 20ff725dbe9fe28fbf779c3ef38efdd827cea995
 git -C upstream checkout --quiet FETCH_HEAD
-for kind in css html; do
+for kind in css html javascript; do
   node generate.cjs upstream "$kind" 100000 > "$kind.jsonl"
   case $kind in
     css) expected=101013 ;;
     html) expected=104076 ;;
+    javascript) expected=107899 ;;
   esac
   test "$(wc -l < "$kind.jsonl")" -eq "$expected"
   ./check "$kind" < "$kind.jsonl"

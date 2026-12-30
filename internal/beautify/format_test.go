@@ -8,7 +8,7 @@ import (
 )
 
 func TestFormat(t *testing.T) {
-	for kind, format := range map[string]func(string, int) (string, error){"css": CSS, "html": HTML} {
+	for kind, format := range map[string]func(string, int) (string, error){"css": CSS, "html": HTML, "javascript": JavaScript} {
 		t.Run(kind, func(t *testing.T) {
 			f, err := os.Open("testdata/" + kind + ".jsonl")
 			if err != nil {
@@ -21,15 +21,11 @@ func TestFormat(t *testing.T) {
 				count++
 				var c struct {
 					Src, Want string
-					Alt       *string
 				}
 				if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
 					t.Fatal(err)
 				}
 				got, err := format(c.Src, 512<<10)
-				if c.Alt != nil {
-					c.Want = *c.Alt
-				}
 				if err != nil || got != c.Want {
 					t.Errorf("case %d: got (%q,%v), want %q", count, got, err, c.Want)
 				}

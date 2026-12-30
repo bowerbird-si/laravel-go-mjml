@@ -80,24 +80,25 @@ Run `bash tools/testdata/comparison/svgo/run.sh` to check the SVG optimizer. The
 
 The reference uses htmlnano's safe preset with multiple passes. It disables group collapsing and shape conversion to paths. The original fixture expectations use different plugin settings, so the comparison uses the input of each fixture and records the output of the combined preset. The compiler tests also place SVG in the head, raw content, text and table cells. These include undeclared namespaces and references to IDs outside the SVG. The measurements cover these inputs and settings. They do not establish equivalence for arbitrary geometry, styles or scripts.
 
-## HTML and CSS formatting
+## HTML, CSS and JavaScript formatting
 
-Run `bash tools/testdata/comparison/beautify/run.sh` to compare against js-beautify 2.0.3. The generator collects distinct input strings from the HTML and CSS test suites at commit `20ff725dbe9fe28fbf779c3ef38efdd827cea995` (MIT). It passes each string through both formatters with the settings used by MJML. Set `GOLDEN=1` to refresh the smaller set of generated examples used by Go tests.
+Run `bash tools/testdata/comparison/beautify/run.sh` to compare against js-beautify 2.0.3. The generator collects distinct input strings from the HTML, CSS and JavaScript test suites at commit `20ff725dbe9fe28fbf779c3ef38efdd827cea995` (MIT). It passes each string through both formatters with the settings used by MJML. Set `GOLDEN=1` to refresh the smaller set of generated examples used by Go tests.
 
-| Input | Exact | JavaScript formatting only | Total |
-| --- | ---: | ---: | ---: |
-| CSS suite | 1,013 | 0 | 1,013 |
-| Generated CSS | 100,000 | 0 | 100,000 |
-| HTML suite | 3,984 | 92 | 4,076 |
-| Generated HTML | 98,498 | 1,502 | 100,000 |
+| Input | Exact | Total |
+| --- | ---: | ---: |
+| CSS suite | 1,013 | 1,013 |
+| Generated CSS | 100,000 | 100,000 |
+| HTML suite | 4,076 | 4,076 |
+| Generated HTML | 100,000 | 100,000 |
+| JavaScript suite | 7,899 | 7,899 |
+| Generated JavaScript | 100,000 | 100,000 |
 
-Go indents embedded scripts but leaves JavaScript expressions unformatted. For every script-only difference the comparison requires an exact match to a second run of the reference HTML formatter with its JavaScript callback omitted. The CSS callback stays enabled. Whole-document comparisons repeat the complete MJML compilation with this change and still check diagnostics and failure messages.
+The Go HTML formatter passes embedded JavaScript, JSON and JSON-LD to the JavaScript formatter. Whole-document comparisons check the resulting bytes, ordered diagnostics and failure messages against an unmodified MJML compilation.
 
 | Excluded assertions | Reason |
 | --- | --- |
-| JavaScript suite and JavaScript formatting inside HTML | The Go compiler has no JavaScript formatter. |
 | Nondefault formatting options, alternate line endings selected through options and duplicate runs of a source string | MJML calls the formatters with one fixed option set. Source line endings remain part of the inputs. |
-| Command line, editors, JavaScript option objects and Python implementation | The comparison exercises the in-memory JavaScript HTML and CSS formatters used by MJML. |
+| Command line, editors, JavaScript option objects and Python implementation | The comparison exercises the in-memory HTML, CSS and JavaScript formatters used by MJML. |
 
 ## Second HTML vocabulary
 
@@ -132,7 +133,7 @@ The first generator exposed five differences in SVG handling. After the fixes, t
 
 Set `SEMANTIC=1` to run `semantic.cjs` with seeds 903017, 913019, 923021 and 933023. This generator takes a separate vocabulary from HTML grouping and text-level elements, CSS Text, Fonts, Writing Modes and Selectors. It varies elements such as figure, figcaption, ruby and time, language and date attributes, sibling and attribute selectors, CSS declarations, whitespace, wrappers and column counts.
 
-The first run matched all 20,000 documents under strict validation. Default and beautified output each matched 6,668 of 6,668. Minified output matched 6,664 of 6,664. There were no diagnostics, failures or script exceptions.
+The first run matched all 20,000 documents under strict validation. Default and beautified output each matched 6,668 of 6,668. Minified output matched 6,664 of 6,664. There were no diagnostics, failures or formatting differences.
 
 ## Varied inputs
 

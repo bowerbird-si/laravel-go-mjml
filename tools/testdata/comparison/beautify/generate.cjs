@@ -14,7 +14,6 @@ const opt = {
   wrap_attributes: 'auto',
 }
 const cases = new Set()
-const htmlWithoutJS = require(root + '/js/src/html')
 const collect = {
   test_function() {},
   expect(s) {
@@ -24,7 +23,7 @@ const collect = {
 }
 require(root + '/js/test/generated/beautify-' + kind + '-tests.js')[
   'run_' + kind + '_tests'
-](collect, null, beautify.js, beautify.html, beautify.css)
+](collect, { run_tests() {} }, beautify.js, beautify.html, beautify.css)
 let state = 812045
 function n(m) {
   state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -153,17 +152,65 @@ function tag(depth) {
 function html() {
   return text() + repeat(3, () => tag(2) + text())
 }
+function javascript() {
+  const name = () =>
+    pick(['panel', 'row', '_v', '$item', '値', 'count', 'ready', 'root', 'obj'])
+  const atom = () =>
+    pick([
+      name(),
+      '21',
+      '.14',
+      'true',
+      'null',
+      '"open"',
+      "'flag'",
+      '/x[ab]+/gi',
+      '`user ${row.id}`',
+      '1.2e-6',
+      '0xAA',
+      '3n',
+    ])
+  const expr = () =>
+    atom() +
+    space() +
+    pick(['+', '===', '??', '&&', '**', '<', '=>', '|', '!=', '/']) +
+    space() +
+    atom()
+  const statement = () =>
+    pick([
+      'const ' + name() + '=' + expr() + ';',
+      'if(' + expr() + '){' + name() + '()}else{throw ' + atom() + '}',
+      'for(let i=0;i<4;i++){' + name() + '[i]++;}',
+      'function ' + name() + '(a,b){return ' + expr() + ';}',
+      name() + '={a:' + atom() + ',b:[' + atom() + ',' + expr() + ']};',
+      '// key\n' + name() + '?.' + name() + '(' + expr() + ');',
+      'try{' + name() + '()}catch(err){log(err)}',
+      '/* offset */' +
+        name() +
+        '=' +
+        atom() +
+        '?' +
+        expr() +
+        ':' +
+        atom() +
+        ';',
+    ])
+  return repeat(4, () => statement() + space())
+}
 async function run() {
   const inputs = Array.from(cases)
   console.error(kind, inputs.length, 'fixtures')
   for (let i = 0; i < inputs.length + count; i++) {
-    const src = i < inputs.length ? inputs[i] : kind === 'css' ? css() : html()
-    const want = beautify[kind](src, opt)
+    const src =
+      i < inputs.length
+        ? inputs[i]
+        : kind === 'css'
+          ? css()
+          : kind === 'javascript'
+            ? javascript()
+            : html()
+    const want = beautify[kind === 'javascript' ? 'js' : kind](src, opt)
     const c = { src, want, fixture: i < inputs.length }
-    if (kind === 'html' && /<script\b/i.test(src)) {
-      const alt = htmlWithoutJS(src, opt, null, beautify.css)
-      if (alt !== want) c.alt = alt
-    }
     if (!process.stdout.write(JSON.stringify(c) + '\n'))
       await once(process.stdout, 'drain')
   }

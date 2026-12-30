@@ -4,6 +4,8 @@ package beautify
 import (
 	"regexp"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 func names(s string) map[string]bool {
@@ -99,8 +101,8 @@ func (p *printer) optional(name string) bool {
 	return false
 }
 
-var tagCheck = regexp.MustCompile(`^<([^\s>]*)`)
-var handleCheck = regexp.MustCompile(`^\{\{~?(?:\^|#\*?)?([^\s}]+)`)
+var tagCheck = regexp.MustCompile(`^<([^` + jswhite.Class + `>]*)`)
+var handleCheck = regexp.MustCompile(`^\{\{~?(?:\^|#\*?)?([^` + jswhite.Class + `}]+)`)
 var scriptType = regexp.MustCompile(`module|importmap|(?:text|application|dojo)/(?:x-)?(?:javascript|ecmascript|jscript|livescript|(?:ld\+)?json|method|aspect)`)
 var htmlType = regexp.MustCompile(`(?:text|application|dojo)/(?:x-)?html`)
 
@@ -232,7 +234,7 @@ func (p *printer) position(t, last *tag, x token, prev byte) {
 }
 
 var trimLine = regexp.MustCompile("\n[ \t]*$")
-var wrapped = regexp.MustCompile(`^(<!--[^\n]*|<!\[CDATA\[)(\n?)([ \t\n]*)([\s\S]*)(-->|]]>)$`)
+var wrapped = regexp.MustCompile(`^(<!--[^\n]*|<!\[CDATA\[)(\n?)([ \t\n]*)((?s:.)*)(-->|]]>)$`)
 
 func (p *printer) embedded(x token, kind string, depth int) error {
 	remaining := p.limit - p.used
@@ -261,6 +263,8 @@ func (p *printer) embedded(x token, kind string, depth int) error {
 	if s != "" {
 		var err error
 		switch kind {
+		case "js":
+			s, err = JavaScript(indent+s, remaining)
 		case "css":
 			s, err = CSS(indent+s, remaining)
 		case "html":

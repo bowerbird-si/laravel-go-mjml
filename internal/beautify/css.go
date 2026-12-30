@@ -4,10 +4,12 @@ package beautify
 import (
 	"regexp"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
-var ignoreStart = regexp.MustCompile(`/\*\s*beautify\s+ignore:start\s*\*/`)
-var ignoreEnd = regexp.MustCompile(`/\*\s*beautify\s+ignore:end\s*\*/`)
+var ignoreStart = regexp.MustCompile(`/\*[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:start[` + jswhite.Class + `]*\*/`)
+var ignoreEnd = regexp.MustCompile(`/\*[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:end[` + jswhite.Class + `]*\*/`)
 
 // For each character, record whether a nested selector's opening brace
 // precedes the next semicolon, closing brace or unmatched parenthesis.
