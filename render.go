@@ -228,7 +228,7 @@ func Compile(source string, o Options) (Result, error) {
 	} else {
 		s = r.skeleton(s)
 	}
-	if len(r.inline) > 0 {
+	if len(r.inline) > 0 || o.JuiceOptions.ExtraCSS != "" {
 		s, err = r.rewrite(s, false)
 		if err != nil {
 			return res, err

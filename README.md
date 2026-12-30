@@ -38,18 +38,18 @@ The same code is in [`example_test.go`](example_test.go); CI compiles it, and ru
 
 ## Installation and configuration
 
-See the [guide](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/docs/index.md).
+The root package is framework-free. Import the [Laravel adapter](docs/mail.md) for mailables. See the [guide](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/docs/index.md).
 
 ## Compatibility
 
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-mjml` | none | — | — | 1.27 |
+| `github.com/bowerbird-si/laravel-go-mjml` | `go.laravel.com` v0.7.0 | v0.7.0 | v0.7.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-15 tests · 2 fuzz targets (counted by `kit readme`)
+19 tests · 2 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

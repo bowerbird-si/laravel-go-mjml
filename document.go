@@ -58,7 +58,7 @@ func (r *renderer) header(root *Node) {
 		case "mj-font":
 			r.fonts.set(a["name"], a["href"])
 		case "mj-style":
-			if a["inline"] == "inline" {
+			if a["inline"] == "inline" || r.InlineStyles {
 				r.inline = append(r.inline, n.Content)
 			} else {
 				r.css = append(r.css, n.Content)

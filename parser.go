@@ -63,6 +63,8 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
+	SocialIconOrigin                                   string
+	InlineStyles                                       bool
 	Minify, Beautify, SanitizeStyles, AllowMixedSyntax bool
 	TemplateSyntax                                     []Delimiters
 	MinifyOptions                                      MinifyOptions

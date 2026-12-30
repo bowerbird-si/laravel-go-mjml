@@ -17,3 +17,7 @@ Templates may contain raw HTML. Escape interpolated data before compilation. Ren
 ## Rendering
 
 Call `result, err := mjml.Compile(source, mjml.Options{})`. Read `result.HTML`, `result.Root` and `result.Issues`. A missing body is an error. The default HTML preserves whitespace and Outlook conditional blocks. A custom component can supply a Render function that receives a Context with the original node, resolved attributes, parent width and rendered children.
+
+## Transactional mail and CLI
+
+EmailTemplate.Render returns HTML and text together. The Laravel service compiles in FromTemplate or FromMJML. Its Mailable.Build only returns prepared fields because Laravel's Build signature cannot return an error. Application services hold read-only options. The CLI uses the same compiler and reads includes only from an explicit root.

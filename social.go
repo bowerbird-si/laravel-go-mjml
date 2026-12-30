@@ -3,6 +3,8 @@ package mjml
 
 import (
 	"cmp"
+	"errors"
+	"path"
 	"strings"
 )
 
@@ -59,6 +61,14 @@ func (e *element) socialElement() string {
 	a := e.a
 	name := a["name"]
 	network := networks[strings.TrimSuffix(name, "-noshare")]
+	src := network["src"]
+	if origin := e.SocialIconOrigin; origin != "" && src != "" {
+		if !webURL(origin) || strings.ContainsAny(origin, "\"<>?#") {
+			e.err = errors.New("invalid social icon origin")
+			return ""
+		}
+		src = strings.TrimRight(origin, "/") + "/" + path.Base(src)
+	}
 	href := a["href"]
 	if pattern := network["share-url"]; href != "" && pattern != "" && !strings.HasSuffix(name, "-noshare") {
 		href = strings.Replace(pattern, "[[URL]]", href, 1)
@@ -79,7 +89,7 @@ func (e *element) socialElement() string {
 		link = "<a " + attr("href", href) + a.attrs("rel target") + ">"
 		close = "</a>"
 	}
-	img := a.attrs("alt title") + optional("src", cmp.Or(a["src"], network["src"])) + attr("style", a.style("border border-radius")+"display:block;") + attr("width", num(intVal(size))) + a.attrs("sizes srcset")
+	img := a.attrs("alt title") + optional("src", cmp.Or(a["src"], src)) + attr("style", a.style("border border-radius")+"display:block;") + attr("width", num(intVal(size))) + a.attrs("sizes srcset")
 	icon := `
         <td ` + attr("style", a.style(padding+" vertical-align")) + `>
           <table
