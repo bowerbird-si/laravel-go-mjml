@@ -119,19 +119,41 @@ func optimizePath(n *html.Node) {
 	}
 	var x, y, mx, my float64
 	var out []segment
+	var bases []point
 	var px, py, sx, sy, rx, ry float64
 	var previous byte
 	stroke := inherited(n, "stroke")
 	cap := inherited(n, "stroke-linecap")
+	if s := styleValue(n, "stroke"); s != "" {
+		stroke = s
+	}
+	if s := styleValue(n, "stroke-linecap"); s != "" {
+		cap = s
+	}
+	if has(n, "class") {
+		for p := n.Parent; p != nil; p = p.Parent {
+			if p.Data == "svg" {
+				for e := range p.Descendants() {
+					if e.Data == "style" && e.FirstChild != nil && strings.Contains(e.FirstChild.Data, "stroke:") {
+						stroke = "dynamic"
+						break
+					}
+				}
+				break
+			}
+		}
+	}
 	safe := stroke == "" || stroke == "none" || cap == "round" && inherited(n, "stroke-linejoin") == "round"
-	marker := inherited(n, "marker-mid") != ""
+	marker := inherited(n, "marker-mid") != "" || styleValue(n, "marker-mid") != ""
 	mat := pathTransform(n, path)
 	for i, item := range path {
 		c, a := item.cmd|32, item.args
 		oldRX, oldRY, oldOp := rx, ry, previous
+		baseX, baseY := mat.point(x, y)
 		if c == 'z' {
-			if len(out) > 0 && out[len(out)-1].cmd|32 != 'z' && (px != sx || py != sy || !safe && (out[len(out)-1].cmd|32 != 'm' || cap == "round" || cap == "square")) {
+			if len(out) > 0 && out[len(out)-1].cmd|32 != 'z' && (px != sx || py != sy || !safe && out[len(out)-1].cmd|32 != 'm' || out[len(out)-1].cmd|32 == 'm' && (cap == "round" || cap == "square")) {
 				out = append(out, item)
+				bases = append(bases, point{})
 			}
 			x, y = mx, my
 			px, py = sx, sy
@@ -151,7 +173,8 @@ func optimizePath(n *html.Node) {
 			}
 			c = 'l'
 		}
-		if item.cmd >= 'a' {
+		relative := item.cmd >= 'a'
+		if relative {
 			shift(c, a, x, y)
 		}
 		u, v := a[len(a)-2], a[len(a)-1]
@@ -161,12 +184,20 @@ func optimizePath(n *html.Node) {
 		}
 		if c == 'a' {
 			a[5], a[6] = mat.point(u, v)
+			if mat != identity && a[0] == a[1] {
+				r := max(a[0]*math.Hypot(mat[0], mat[1]), math.Hypot(a[5]-baseX, a[6]-baseY)/2)
+				a[0], a[1] = r, r
+			}
 		} else {
 			for j := 0; j < len(a); j += 2 {
 				a[j], a[j+1] = mat.point(a[j], a[j+1])
 			}
 		}
-		shift(c, a, -bx, -by)
+		if i == 0 {
+			baseX, baseY = 0, 0
+		}
+		shift(c, a, -baseX, -baseY)
+		shift(c, a, baseX-bx, baseY-by)
 		if c == 's' || c == 't' {
 			if c == 's' && previous != 'c' || c == 't' && previous != 'q' {
 				rx, ry = 0, 0
@@ -197,7 +228,7 @@ func optimizePath(n *html.Node) {
 			a[j] = strongRound(a[j])
 		}
 		dx, dy := a[len(a)-2], a[len(a)-1]
-		px, py = roundSVG(px+dx), roundSVG(py+dy)
+		px, py = strongRound(px+dx), strongRound(py+dy)
 		x, y = u, v
 		if c == 'm' {
 			mx, my = x, y
@@ -238,7 +269,7 @@ func optimizePath(n *html.Node) {
 					ux, uy = b[len(b)-2]-b[len(b)-4], b[len(b)-1]-b[len(b)-3]
 				}
 			}
-			if math.Abs(ux-a[0]) < .001 && math.Abs(uy-a[1]) < .001 {
+			if item.cmd|32 == 't' && oldOp == 'q' && len(out) > 0 && (out[len(out)-1].cmd|32 == 'q' || out[len(out)-1].cmd|32 == 't') || item.cmd|32 == 's' && oldOp == 'c' && len(out) > 0 && (out[len(out)-1].cmd|32 == 'c' || out[len(out)-1].cmd|32 == 's') || math.Abs(ux-a[0]) < .001 && math.Abs(uy-a[1]) < .001 {
 				if c == 'c' {
 					c = 's'
 				} else {
@@ -259,7 +290,7 @@ func optimizePath(n *html.Node) {
 			}
 		}
 		if c == 'l' {
-			if dx == 0 && dy == 0 && !marker && (safe || inherited(n, "stroke-linecap") != "round" && inherited(n, "stroke-linecap") != "square") {
+			if dx == 0 && dy == 0 && !marker && (safe || cap != "round" && cap != "square") {
 				continue
 			}
 			if dy == 0 {
@@ -285,19 +316,28 @@ func optimizePath(n *html.Node) {
 		}
 		if i == 0 {
 			c = 'M'
-		} else if c != 'z' {
-			abs := append([]float64(nil), a...)
-			shift(c, abs, bx, by)
-			for j := range abs {
-				abs[j] = strongRound(abs[j])
-			}
-			diff := len(pathNumbers(a)) - len(pathNumbers(abs))
-			if diff > 0 && !(diff == 1 && len(out) > 0 && out[len(out)-1].cmd == c && a[0] < 0) {
-				c -= 32
-				a = abs
-			}
 		}
+		bases = append(bases, point{baseX, baseY})
 		out = append(out, segment{c, a})
+	}
+	// SVGO collapses consecutive relative commands before choosing
+	// the shorter of the relative and absolute spellings.
+	for i := 1; i < len(out); i++ {
+		c, a := out[i].cmd, out[i].args
+		if c|32 == 'z' {
+			continue
+		}
+		abs := append([]float64(nil), a...)
+		shift(c, abs, bases[i].x, bases[i].y)
+		for j := range abs {
+			abs[j] = strongRound(abs[j])
+		}
+		diff := len(pathNumbers(a)) - len(pathNumbers(abs))
+		prev := out[i-1]
+		joined := prev.cmd == c && (a[0] < 0 || a[0] > 0 && a[0] < 1 && math.Mod(prev.args[len(prev.args)-1], 1) != 0)
+		if diff > 0 && !(diff == 1 && joined) {
+			out[i] = segment{c - 32, abs}
+		}
 	}
 	if len(path) > 1 && len(out) == 1 && (has(n, "marker-start") || has(n, "marker-end")) {
 		out = append(out, segment{'z', nil})

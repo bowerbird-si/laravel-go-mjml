@@ -3,6 +3,7 @@ package htmlnano
 
 import (
 	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/postcss"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
 	"golang.org/x/net/html"
 	"regexp"
@@ -35,12 +36,6 @@ func svgStyles(root *html.Node) {
 			}
 		}
 		if n.Data == "style" && n.FirstChild != nil {
-			if attr(n, "type") != "" && attr(n, "type") != "text/css" || n.Parent.Data == "foreignObject" {
-				if s, err := minifyCSS(n.FirstChild.Data, false); err == nil {
-					setText(n, s)
-				}
-				continue
-			}
 			styles = append(styles, n)
 		}
 	}
@@ -55,16 +50,39 @@ func svgStyles(root *html.Node) {
 		code := strings.TrimSpace(n.FirstChild.Data)
 		code = strings.TrimSuffix(strings.TrimPrefix(code, "<![CDATA["), "]]>")
 		media := attr(n, "media")
+		allowInline := (attr(n, "type") == "" || attr(n, "type") == "text/css") && n.Parent.Data != "foreignObject"
 		if i > 0 {
-			n.Parent.RemoveChild(n)
+			parent := n.Parent
+			parent.RemoveChild(n)
+			if parent.Data == "foreignObject" && parent.FirstChild == nil {
+				parent.Parent.RemoveChild(parent)
+			}
 		}
 		del(n, "media")
-		rules := mensch.Parse(code)
-		if strings.HasPrefix(code, "@") {
-			css.WriteString(code)
-			continue
+		var at string
+		if strings.Contains(code, "@") {
+			var ordinary string
+			ordinary, at = svgAtRules(code, func(sel string) bool {
+				for _, list := range hits {
+					for _, m := range list {
+						if sel == m.selector {
+							return false
+						}
+					}
+				}
+				g, err := selector.Parse(sel, true)
+				if err != nil {
+					return true
+				}
+				nodes, _ := index.Select(g)
+				return len(nodes) > 0
+			})
+
+			code = ordinary
 		}
+		rules := mensch.Parse(code)
 		var chunk strings.Builder
+		lastSelector := ""
 		for _, r := range rules {
 			if len(r.Selectors) == 0 {
 				continue
@@ -92,7 +110,7 @@ func svgStyles(root *html.Node) {
 					continue
 				}
 				nodes, err := index.Select(g)
-				if len(nodes) == 1 && err == nil && (!dynamicPseudo.MatchString(name) || name == ":root") && (media == "" || media == "screen" || media == "all") {
+				if allowInline && len(nodes) == 1 && err == nil && (!dynamicPseudo.MatchString(name) || name == ":root") && (media == "" || media == "screen" || media == "all") {
 					node := nodes[0]
 					priority := 100*strings.Count(name, "#") + 10*(strings.Count(name, ".")+strings.Count(name, "[")) + strings.Count(name, " ")
 					hits[node] = append(hits[node], svgMatch{name, body, priority})
@@ -101,8 +119,26 @@ func svgStyles(root *html.Node) {
 				}
 			}
 			if len(keep) > 0 {
-				chunk.WriteString(strings.Join(keep, ",") + "{" + body + "}")
+				sel := strings.Join(keep, ",")
+				if sel == lastSelector && chunk.Len() > 0 {
+					old := chunk.String()
+					chunk.Reset()
+					chunk.WriteString(old[:len(old)-1] + ";" + body + "}")
+				} else {
+					chunk.WriteString(sel + "{" + body + "}")
+				}
+				lastSelector = sel
 			}
+		}
+		if at != "" {
+			for _, list := range hits {
+				for _, m := range list {
+					if strings.Contains(at, m.selector+"{") {
+						at = regexp.MustCompile(regexp.QuoteMeta(m.selector)+`\{[^{}]*\}`).ReplaceAllString(at, "")
+					}
+				}
+			}
+			css.WriteString(emptyMedia.ReplaceAllString(at, ""))
 		}
 		if chunk.Len() != 0 {
 			if media != "" && media != "all" {
@@ -152,13 +188,17 @@ func svgStyles(root *html.Node) {
 		for _, m := range list {
 			for _, key := range classSelector.FindAllString(m.selector, -1) {
 				if strings.Contains(remaining, key+":") {
-					remaining = regexp.MustCompile(regexp.QuoteMeta(key)+":[^{}]+\\{[^{}]*\\}").ReplaceAllString(remaining, "")
+					remaining = regexp.MustCompile("[^{}]*"+regexp.QuoteMeta(key)+":[^{}]+\\{[^{}]*\\}").ReplaceAllString(remaining, "")
 				}
 			}
 		}
 	}
 	if remaining == "" {
-		styles[0].Parent.RemoveChild(styles[0])
+		parent := styles[0].Parent
+		parent.RemoveChild(styles[0])
+		if parent.Data == "foreignObject" && parent.FirstChild == nil {
+			parent.Parent.RemoveChild(parent)
+		}
 	} else {
 		setText(styles[0], remaining)
 	}
@@ -179,7 +219,7 @@ func svgInline(value string) string {
 		if !important && strings.HasSuffix(values[k], "!important") {
 			continue
 		}
-		v = svgDeclaration(k, strings.TrimSpace(strings.TrimSuffix(v, "!important")))
+		v = svgDeclaration(k, compactURL(strings.TrimSpace(strings.TrimSuffix(v, "!important"))))
 		if k == "color" || k == "background" || slices.Contains(spec.ColorsProps, k) {
 			if c := shortColor(v); len(c) <= len(v) {
 				v = c
@@ -188,9 +228,10 @@ func svgInline(value string) string {
 		if important {
 			v += "!important"
 		}
-		if _, ok := values[k]; !ok {
-			order = append(order, k)
+		if _, ok := values[k]; ok {
+			order = slices.DeleteFunc(order, func(v string) bool { return v == k })
 		}
+		order = append(order, k)
 		values[k] = v
 	}
 	var fields []string
@@ -216,4 +257,97 @@ func svgInline(value string) string {
 		fields = append(fields, k+":"+values[k])
 	}
 	return strings.Join(fields, ";")
+}
+
+var cssURL = regexp.MustCompile(`url\((?:'([^']*)'|"([^"]*)")\)`)
+var urlEscape = strings.NewReplacer(" ", "\\ ", `"`, `\"`, "'", "\\'", "(", "\\(", ")", "\\)")
+
+func compactURL(v string) string {
+	return cssURL.ReplaceAllStringFunc(v, func(m string) string { return "url(" + urlEscape.Replace(m[5:len(m)-2]) + ")" })
+}
+
+var emptyMedia = regexp.MustCompile(`@(?:media|supports|document)[^{}]*\{\}`)
+var cssSpace = regexp.MustCompile(`\s+`)
+var parenSpace = regexp.MustCompile(`:\s+`)
+
+func svgAtRules(code string, active func(string) bool) (string, string) {
+	tree, err := postcss.Parse(code)
+	if err != nil {
+		return "", code
+	}
+	var ordinary, header, frames, blocks strings.Builder
+	seenRule := false
+	for name, rule := range tree.Rules {
+		params, body := rule.Params, rule.Body
+		if !strings.HasPrefix(name, "@") {
+			ordinary.WriteString(name + "{" + body + "}")
+			seenRule = true
+			continue
+		}
+		params = compactURL(parenSpace.ReplaceAllString(cssSpace.ReplaceAllString(params, " "), ":"))
+		label := name
+		if params != "" {
+			label += " " + params
+		}
+		switch name {
+		case "@charset":
+			header.WriteString(strings.ReplaceAll(label, "'", `"`) + ";")
+		case "@import":
+			if !seenRule {
+				blocks.WriteString(label + ";")
+			}
+		case "@namespace":
+			seenRule = true
+			blocks.WriteString(label + ";")
+		case "@keyframes":
+			nested, err := postcss.Parse(body)
+			if err != nil {
+				continue
+			}
+			var keys []string
+			values := map[string]string{}
+			for selector, rule := range nested.Rules {
+				decl := rule.Body
+				if selector == "100%" {
+					selector = "to"
+				}
+				if _, ok := values[selector]; !ok {
+					keys = append(keys, selector)
+				}
+				values[selector] = svgInline(values[selector] + ";" + decl)
+			}
+			grouped := map[string][]string{}
+			for _, k := range keys {
+				v := values[k]
+				grouped[v] = append(grouped[v], k)
+			}
+			frames.WriteString(label + "{")
+			for _, k := range keys {
+				v := values[k]
+				if group := grouped[v]; len(group) > 0 {
+					frames.WriteString(strings.Join(group, ",") + "{" + v + "}")
+					delete(grouped, v)
+				}
+			}
+			frames.WriteByte('}')
+		case "@media", "@supports", "@document":
+			nested, err := postcss.Parse(body)
+			if err != nil {
+				continue
+			}
+			var parts strings.Builder
+			for selector, rule := range nested.Rules {
+				decl := rule.Body
+				if active(selector) {
+					parts.WriteString(selector + "{" + svgInline(decl) + "}")
+				}
+			}
+			if parts.Len() != 0 {
+				blocks.WriteString(label + "{" + parts.String() + "}")
+			}
+		default:
+			blocks.WriteString(label + "{" + svgInline(body) + "}")
+		}
+	}
+	return ordinary.String(), header.String() + frames.String() + blocks.String()
 }

@@ -75,7 +75,7 @@ func transform(s string) (matrix, bool) {
 }
 func pathTransform(n *html.Node, path []segment) matrix {
 	m, ok := transform(attr(n, "transform"))
-	if !ok || has(n, "id") || has(n, "style") || has(n, "class") {
+	if !ok || has(n, "id") || has(n, "style") {
 		return identity
 	}
 	for _, a := range n.Attr {
@@ -246,14 +246,24 @@ func simplifyTransform(n *html.Node, k string) {
 		}
 		return
 	}
-	if len(matches) == 1 {
-		digits, frac := 0, 0
-		for _, v := range m[:4] {
+	digits, frac := 0, 0
+	for _, match := range matches {
+		if match[1] != "matrix" {
+			continue
+		}
+		parts := svgSeparator.Split(strings.TrimSpace(match[2]), -1)
+		if len(parts) < 4 {
+			continue
+		}
+		for _, part := range parts[:4] {
+			v, _ := strconv.ParseFloat(part, 64)
 			s := strconv.FormatFloat(math.Abs(v), 'f', -1, 64)
 			_, f, _ := strings.Cut(s, ".")
 			frac = max(frac, len(f))
 			digits = max(digits, len(strings.ReplaceAll(s, ".", "")))
 		}
+	}
+	if digits != 0 {
 		if frac != 0 {
 			precision = min(precision, frac)
 		}

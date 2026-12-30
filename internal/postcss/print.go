@@ -61,24 +61,22 @@ func (s *Sheet) String() string {
 	return htmlSyntax.ReplaceAllString(out.String(), `\3c $1`)
 }
 
-// FilterRules drops style rules unused by a containing SVG document.
-func (s *Sheet) FilterRules(keep func(string) bool) {
-	var visit func(*node)
-	visit = func(parent *node) {
-		list := parent.children[:0]
-		for _, n := range parent.children {
-			if n.kind == 'r' && !keep(n.name) {
-				continue
-			}
-			if n.block && n.kind == at {
-				visit(n)
-				if len(n.children) == 0 {
-					continue
-				}
-			}
-			list = append(list, n)
+type Rule struct{ Params, Body string }
+
+// Rules exposes the outer rule list for SVG style optimization. A block's
+// body retains its declaration order, nested rules and quoted strings.
+func (s *Sheet) Rules(yield func(name string, rule Rule) bool) {
+	for _, n := range s.root.children {
+		if n.kind != at && n.kind != 'r' {
+			continue
 		}
-		parent.children = list
+		name := n.name
+		if n.kind == at {
+			name = "@" + name
+		}
+		body := (&Sheet{root: &node{children: n.children}}).String()
+		if !yield(name, Rule{n.value, body}) {
+			return
+		}
 	}
-	visit(s.root)
 }

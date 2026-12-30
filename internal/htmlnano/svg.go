@@ -115,7 +115,7 @@ func svgRefs(root *html.Node) map[string]string {
 		if n.Type != html.ElementNode {
 			continue
 		}
-		if n.Data == "script" || n.Data == "style" && n.FirstChild != nil {
+		if (n.Data == "script" || n.Data == "style") && n.FirstChild != nil {
 			return nil
 		}
 		for _, a := range n.Attr {
@@ -151,7 +151,7 @@ func svgRefs(root *html.Node) map[string]string {
 	return refs
 }
 func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
-	out := n.Attr[:0]
+	out := make([]html.Attribute, 0, len(n.Attr))
 	for _, a := range n.Attr {
 		k, v := a.Key, white.ReplaceAllString(strings.TrimSpace(a.Val), " ")
 		if k == "style" {
@@ -173,7 +173,11 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 		}
 		v = numeric(k, v)
 		if slices.Contains(spec.ColorsProps, k) {
-			v = shortColor(v)
+			if strings.HasPrefix(v, "rgb(") && strings.HasSuffix(v, ")") && strings.Count(v, ",") == 2 {
+				v = rgbColor(v, true)
+			} else {
+				v = shortColor(v)
+			}
 		}
 		if !allowed(n, k, v) {
 			continue
@@ -184,13 +188,24 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 		a.Val = v
 		out = append(out, a)
 	}
+	sortSVGAttrs(out)
+	return out
+}
+func sortSVGAttrs(out []html.Attribute) {
 	slices.SortStableFunc(out, func(a, b html.Attribute) int {
 		if v := cmp.Compare(priority(a.Key), priority(b.Key)); v != 0 {
 			return v
 		}
 		return strings.Compare(a.Key, b.Key)
 	})
-	return out
+}
+func hasEvent(n *html.Node) bool {
+	for _, a := range n.Attr {
+		if strings.HasPrefix(a.Key, "on") {
+			return true
+		}
+	}
+	return false
 }
 func hidden(n *html.Node) bool {
 	if attr(n, "visibility") == "hidden" {
@@ -220,7 +235,7 @@ func hidden(n *html.Node) bool {
 	case "ellipse":
 		return attr(n, "rx") == "0" || attr(n, "ry") == "0"
 	case "polyline", "polygon":
-		return !has(n, "points")
+		return !has(n, "points") && !hasEvent(n)
 	case "rect", "image", "pattern":
 		return attr(n, "width") == "0" || attr(n, "height") == "0"
 	}
@@ -247,10 +262,30 @@ func svg(root *html.Node) (string, bool) {
 			}
 		}
 	}
+	for i, a := range root.Attr {
+		root.Attr[i].Val = html.UnescapeString(a.Val)
+	}
+	for n := range root.Descendants() {
+		if n.Type == html.TextNode && !strings.HasPrefix(n.Data, "<![CDATA[") {
+			n.Data = html.UnescapeString(n.Data)
+		}
+		for i, a := range n.Attr {
+			n.Attr[i].Val = html.UnescapeString(a.Val)
+		}
+	}
 	last := ""
+	// Unsupported CSS combinators cause the preset to fall back to XML serialization.
+	optimize := true
+	for n := range root.Descendants() {
+		if n.Data == "style" && n.FirstChild != nil && strings.Contains(n.FirstChild.Data, "/deep/") {
+			optimize = false
+		}
+	}
 	for pass := 0; pass < 10; pass++ {
-		svgStyles(root)
-		svgClean(root)
+		if optimize {
+			svgStyles(root)
+			svgClean(root)
+		}
 		var b bytes.Buffer
 		var write func(*html.Node, bool)
 		write = func(n *html.Node, preserve bool) {
@@ -265,10 +300,10 @@ func svg(root *html.Node) (string, bool) {
 				if n.Parent.Data == "style" {
 					v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
 				}
-				b.WriteString(v)
+				b.WriteString(svgTextEscape.Replace(v))
 				return
 			}
-			if n != root && hidden(n) {
+			if optimize && n != root && hidden(n) {
 				return
 			}
 			switch n.Data {
@@ -277,7 +312,7 @@ func svg(root *html.Node) (string, bool) {
 			}
 			b.WriteString("<" + n.Data)
 			for _, a := range n.Attr {
-				b.WriteString(" " + a.Key + `="` + strings.ReplaceAll(a.Val, `"`, "&quot;") + `"`)
+				b.WriteString(" " + a.Key + `="` + svgAttrEscape.Replace(a.Val) + `"`)
 			}
 			if n.FirstChild == nil {
 				b.WriteString("/>")
@@ -297,7 +332,7 @@ func svg(root *html.Node) (string, bool) {
 			}
 		}
 		write(root, false)
-		if pass > 0 && b.Len() >= len(last) {
+		if !optimize || pass > 0 && b.Len() >= len(last) {
 			return b.String(), true
 		}
 		last = b.String()
@@ -312,9 +347,12 @@ func colorToken(v string) string {
 	if v[0] == '#' {
 		return shortColor(v)
 	}
+	return rgbColor(v, false)
+}
+func rgbColor(v string, presentation bool) string {
 	raw := strings.TrimSuffix(v[strings.IndexByte(v, '(')+1:], ")")
 	parts := strings.Fields(strings.ReplaceAll(raw, ",", " "))
-	if len(parts) == 4 && parts[3] == "1" {
+	if !presentation && len(parts) == 4 && parts[3] == "1" {
 		parts = parts[:3]
 	}
 	if len(parts) != 3 {
@@ -328,7 +366,11 @@ func colorToken(v string) string {
 			return v
 		}
 		if strings.HasSuffix(p, "%") {
-			x = x * 255 / 100
+			if presentation {
+				x *= 2.55
+			} else {
+				x = x * 255 / 100
+			}
 		}
 		h := strconv.FormatInt(int64(min(255, max(0, x+0.5))), 16)
 		if len(h) == 1 {
@@ -339,6 +381,14 @@ func colorToken(v string) string {
 	return shortColor(b.String())
 }
 func svgDeclaration(key, value string) string {
+	if strings.Contains(value, "gradient(") {
+		value = cssWord.ReplaceAllStringFunc(value, func(w string) string {
+			if c := shortColor(w); len(c) < len(w) {
+				return c
+			}
+			return w
+		})
+	}
 	if strings.ContainsAny(value, "\"'") {
 		return value
 	}
@@ -358,7 +408,12 @@ func svgDeclaration(key, value string) string {
 	for i, v := range parts {
 		if m := cssDimension.FindStringSubmatch(v); m != nil {
 			if num, err := strconv.ParseFloat(m[1], 64); err == nil {
-				v = svgFloat(num)
+				v = strconv.FormatFloat(num, 'f', -1, 64)
+				if strings.HasPrefix(v, "0.") {
+					v = v[1:]
+				} else if strings.HasPrefix(v, "-0.") {
+					v = "-" + v[2:]
+				}
 				if num != 0 || m[2] == "%" {
 					v += m[2]
 				}
@@ -380,3 +435,8 @@ func svgDeclaration(key, value string) string {
 	}
 	return strings.Join(parts, " ")
 }
+
+var cssWord = regexp.MustCompile(`[A-Za-z]+`)
+
+var svgAttrEscape = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">", "&gt;")
+var svgTextEscape = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "'", "&apos;", "<", "&lt;", ">", "&gt;")

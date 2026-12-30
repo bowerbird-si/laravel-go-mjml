@@ -69,7 +69,11 @@ func svgClean(root *html.Node) {
 		if len(editors) > 0 {
 			n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { ns, _, _ := strings.Cut(a.Key, ":"); return editors[ns] })
 		}
-		n.Attr = svgAttrs(n, refs)
+		if n.Data == "svg" && n != root && n.FirstChild == nil {
+			n.Attr = svgAttrs(n, nil)
+		} else {
+			n.Attr = svgAttrs(n, refs)
+		}
 		if refs != nil {
 			paint(n)
 		}
@@ -109,7 +113,7 @@ func svgClean(root *html.Node) {
 						if !dynamic && refs == nil && slices.Contains(spec.ElemsGroups["nonRendering"], c.Data) && !referenced[attr(c, "id")] && c.Data != "defs" {
 							unused = true
 						}
-						if unused || hidden(c) || emptySVG(c) {
+						if unused || hidden(c) || c.Data != "g" && emptySVG(c) {
 							if id := attr(c, "id"); id != "" && (n.Data == "defs" || empty && slices.Contains(spec.ElemsGroups["container"], c.Data)) {
 								removed[id] = true
 							}
@@ -150,11 +154,18 @@ func svgClean(root *html.Node) {
 				put(n, "r", x)
 			}
 		}
-		if n.Data == "g" {
-			if refs != nil {
-				groupAttrs(n)
+		if n.Data == "g" && refs != nil {
+			groupAttrs(n)
+		}
+		for c := n.FirstChild; c != nil; {
+			next := c.NextSibling
+			if c.Data == "g" && emptySVG(c) {
+				if id := attr(c, "id"); id != "" {
+					removed[id] = true
+				}
+				n.RemoveChild(c)
 			}
-
+			c = next
 		}
 		for _, a := range n.Attr {
 			if ns, _, ok := strings.Cut(a.Key, ":"); ok && ns != "xmlns" {
@@ -182,6 +193,12 @@ func svgClean(root *html.Node) {
 		}
 		for _, k := range []string{"transform", "gradientTransform", "patternTransform"} {
 			simplifyTransform(n, k)
+		}
+	}
+	sortSVGAttrs(root.Attr)
+	for n := range root.Descendants() {
+		if n.Type == html.ElementNode && n.Data != "foreignObject" {
+			sortSVGAttrs(n.Attr)
 		}
 	}
 	mergePaths(root)
@@ -300,7 +317,11 @@ func emptySVG(n *html.Node) bool {
 		return n.Data == "desc" && (strings.HasPrefix(n.FirstChild.Data, "Created with") || strings.HasPrefix(n.FirstChild.Data, "Created using"))
 	}
 	switch n.Data {
-	case "text", "tspan", "style", "desc":
+	case "style":
+		return attr(n, "type") == "" || attr(n, "type") == "text/css"
+	case "tref":
+		return !has(n, "xlink:href")
+	case "text", "tspan", "desc":
 		return true
 	case "svg":
 		return false
@@ -313,5 +334,5 @@ func emptySVG(n *html.Node) bool {
 			return false
 		}
 	}
-	return slices.Contains(spec.ElemsGroups["container"], n.Data) && n.Parent.Data != "switch" && styleValue(n, "filter") == ""
+	return slices.Contains(spec.ElemsGroups["container"], n.Data) && n.Parent.Data != "switch" && (n.Data != "g" || styleValue(n, "filter") == "")
 }
