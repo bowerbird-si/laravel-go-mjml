@@ -1,6 +1,10 @@
 // Feed the JSON lines from surface.cjs to record representative CI examples.
 const readline = require('node:readline')
-const wanted = new Set([7, 17, 55, 136, 143, 280, 318, 367, 572, 7099])
+const wanted = new Set(
+  process.argv.includes('--interactions')
+    ? [0, 6, 14, 18, 22]
+    : [7, 17, 55, 136, 143, 280, 318, 367, 572, 7099],
+)
 ;(async () => {
   const groups = new Map()
   for await (const line of readline.createInterface({ input: process.stdin })) {

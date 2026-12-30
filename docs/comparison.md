@@ -8,6 +8,16 @@ An independent generator combines several attributes per component with random C
 
 The comparison command also runs `varied.cjs` with seeds 7, 100007, 200007 and 300007. Each batch contains 5,000 inputs, rotating between default, beautified and minified output. The reference generator fixes the first 500 random draws in each call. Later draws use the runtime random source so that helpers can obtain distinct identifiers.
 
+The current implementation matched all 20,000 comparisons. In this generator "valid" means the selected invocation returned HTML without diagnostics. A skipped validation step can therefore count as valid. The other column includes validation diagnostics and thrown errors. The last column is a subset of those other results.
+
+| Output | Valid, exact | Other, exact | Reference TypeErrors, exact |
+| --- | ---: | ---: | ---: |
+| Default | 3,088 | 3,580 | 392 |
+| Beautify | 3,077 | 3,591 | 378 |
+| Minify | 1,876 | 4,788 | 382 |
+
+All 1,152 internal JavaScript TypeErrors matched as error strings. For example, a matched inline rule with a bare property followed by a semicolon can cause Juice to read `indexOf` on an undefined property name. The same bare word at the closing brace is discarded. The comparison counts a matching failure separately from rendered HTML.
+
 ## Validation corpus
 
 From the repository root, run `bash tools/testdata/comparison/run.sh` with Go, Node.js, npm, Git and GNU sed. It installs the reference in a temporary directory, verifies the source revision, runs the suites and checks the generated documents. It exits unsuccessfully on a difference or an unexpected count. CI runs the Go tests, checked-in reference fixtures and fuzz seeds. The full Node comparison is a separate development check.

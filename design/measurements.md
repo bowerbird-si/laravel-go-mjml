@@ -1,5 +1,7 @@
 # Compiler measurements
 
+These measurements predate the varied-input comparison and the resulting changes to inheritance, HTML serialization and formatting.
+
 Run `BENCH=1 bash tools/testdata/comparison/run.sh` from the module root. The optional benchmark also needs Cargo. It times parsing and rendering in one process per implementation. Input loading, compilation of the binaries and process startup are outside the timer. Each result is the median of three batches after one warm-up batch. Measured on 30 December 2026 with Go 1.27.5. The system was Linux amd64 on a Ryzen 5 3600 with shared load. Absolute times vary with machine load.
 
 | Input | Implementation | Calls per batch | Mean time per call in median batch | HTML bytes |

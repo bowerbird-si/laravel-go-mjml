@@ -43,7 +43,7 @@ func (fonts *fontList) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-type report struct{ Total, Exact, HTML, Diagnostics, Failures int }
+type report struct{ Total, Exact, HTML, Diagnostics, Failures, ReferenceTypeErrors int }
 
 func main() {
 	reports := map[string]*report{}
@@ -129,6 +129,9 @@ func main() {
 		}
 		stats := reports[group]
 		stats.Total++
+		if strings.HasPrefix(c.Error, "Cannot read properties of undefined (reading ") {
+			stats.ReferenceTypeErrors++
+		}
 		same := true
 		if msg != c.Error {
 			fail++

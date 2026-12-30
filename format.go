@@ -172,7 +172,11 @@ func (o Options) format(s string) (string, error) {
 		return "", err
 	}
 	if !o.Minify {
-		return restore(pre + pretty(list)), nil
+		formatted, err := pretty(list, o.Limits.MaxOutput)
+		if err != nil {
+			return "", err
+		}
+		return restore(pre + formatted), nil
 	}
 	var b strings.Builder
 	previousSpace := false
@@ -261,13 +265,16 @@ func (o Options) format(s string) (string, error) {
 	return restore(result), nil
 }
 
-func prettyCSS(s string, depth int) string {
+func prettyCSS(s string, depth, limit int) (string, error) {
 	var b strings.Builder
 	line := func(v string) { b.WriteString("\n" + strings.Repeat("  ", depth) + v) }
 	start := 0
 	paren := 0
 	quote := rune(0)
 	for i, c := range s {
+		if b.Len() > limit {
+			return "", ErrLimit
+		}
 		if quote != 0 {
 			if c == quote {
 				quote = 0
@@ -361,7 +368,7 @@ func prettyCSS(s string, depth int) string {
 			line(v)
 		}
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 // Protect CSS expressions before rewriting declaration punctuation. Keep the

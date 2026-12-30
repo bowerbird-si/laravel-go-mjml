@@ -193,7 +193,12 @@ func TestImageSerialization(t *testing.T) {
 }
 
 func TestReferenceFormats(t *testing.T) {
-	data, err := os.ReadFile("testdata/surface.json")
+	for _, name := range []string{"surface", "interactions"} {
+		t.Run(name, func(t *testing.T) { checkReferenceFormats(t, name) })
+	}
+}
+func checkReferenceFormats(t *testing.T, name string) {
+	data, err := os.ReadFile("testdata/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}

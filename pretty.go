@@ -40,7 +40,7 @@ func prettyTag(raw string) string {
 	return b.String()
 }
 
-func pretty(list []htmlPart) string {
+func pretty(list []htmlPart, limit int) (string, error) {
 	type frame struct {
 		name  string
 		depth int
@@ -77,6 +77,9 @@ func pretty(list []htmlPart) string {
 		return frame{}, false
 	}
 	for _, p := range list {
+		if b.Len() > limit {
+			return "", ErrLimit
+		}
 		raw := p.raw
 		n := p.node
 		parent := ""
@@ -97,7 +100,11 @@ func pretty(list []htmlPart) string {
 		closing := p.closing || strings.HasPrefix(raw, "</")
 		if n == nil && !comment && !closing {
 			if parent == "style" {
-				b.WriteString(prettyCSS(strings.TrimSpace(raw), depth))
+				formatted, err := prettyCSS(strings.TrimSpace(raw), depth, limit-b.Len())
+				if err != nil {
+					return "", err
+				}
+				b.WriteString(formatted)
 				newline = true
 				continue
 			}
@@ -159,11 +166,9 @@ func pretty(list []htmlPart) string {
 		} else if !in {
 			newline = true
 		}
-		if name == "head" || name == "body" && !closing || name == "html" && closing {
-			if name != "head" || !closing {
-				b.WriteByte('\n')
-				newline = true
-			}
+		if (name == "head" || name == "body") && !closing || name == "html" && closing {
+			b.WriteByte('\n')
+			newline = true
 		}
 		if !closing && len(stack) > 0 && newline && !(in && inlineTag(parent)) {
 			stack[len(stack)-1].multi = true
@@ -183,5 +188,5 @@ func pretty(list []htmlPart) string {
 		prevInline = in
 		prev = name
 	}
-	return b.String()
+	return b.String(), nil
 }
