@@ -89,7 +89,7 @@ func (e *element) socialElement() string {
 		link = "<a " + attr("href", href) + a.attrs("rel target") + ">"
 		close = "</a>"
 	}
-	img := a.attrs("alt title") + optional("src", cmp.Or(a["src"], src)) + attr("style", a.style("border border-radius")+"display:block;") + attr("width", num(intVal(size))) + a.attrs("sizes srcset")
+	img := a.attrs("alt title") + optional("src", cmp.Or(a["src"], src)) + attr("style", a.style("border border-radius")+"display:block;") + attr("width", num(intVal(size))) + optional("sizes", a["sizes"]) + optional("srcset", a["srcset"])
 	icon := `
         <td ` + attr("style", a.style(padding+" vertical-align")) + `>
           <table

@@ -27,12 +27,17 @@ type htmlPart struct {
 	closing, self bool
 }
 
-func parts(s string, limit int) ([]htmlPart, error) {
+func parts(s string, limit int, repair bool, xml bool) ([]htmlPart, error) {
 	root := &html.Node{Type: html.DocumentNode}
 	parent := root
 	z := html.NewTokenizer(strings.NewReader(s))
 	var list []htmlPart
 	depth := 0
+	closeParent := func() {
+		list = append(list, htmlPart{node: parent, closing: true, raw: "</" + parent.Data + ">"})
+		parent = parent.Parent
+		depth--
+	}
 	for {
 		kind := z.Next()
 		if kind == html.ErrorToken {
@@ -48,9 +53,14 @@ func parts(s string, limit int) ([]htmlPart, error) {
 			for _, k := range keys {
 				n.Attr = append(n.Attr, html.Attribute{Key: k, Val: a[k]})
 			}
+			if repair && !xml {
+				for parent != root && impliedClose(parent.Data, n.Data) {
+					closeParent()
+				}
+			}
 			parent.AppendChild(n)
 			p.node = n
-			p.self = kind == html.SelfClosingTagToken || void[n.Data]
+			p.self = kind == html.SelfClosingTagToken && (!repair || xml) || void[n.Data]
 			if !p.self {
 				parent = n
 				depth++
@@ -64,12 +74,23 @@ func parts(s string, limit int) ([]htmlPart, error) {
 				if n.Data == string(name) {
 					p.node = n
 					p.closing = true
+					if repair {
+						p.raw = "</" + n.Data + ">"
+					}
+					if repair {
+						for parent != n {
+							closeParent()
+						}
+					}
 					for parent != n.Parent {
 						parent = parent.Parent
 						depth--
 					}
 					break
 				}
+			}
+			if repair && p.node == nil {
+				continue
 			}
 		case html.TextToken:
 			parent.AppendChild(&html.Node{Type: html.TextNode, Data: raw})
@@ -78,6 +99,11 @@ func parts(s string, limit int) ([]htmlPart, error) {
 			return nil, ErrLimit
 		}
 		list = append(list, p)
+	}
+	if repair {
+		for parent != root {
+			closeParent()
+		}
 	}
 	return list, nil
 }
@@ -138,6 +164,7 @@ func selectors(s string) cascadia.SelectorGroup {
 
 type declaration struct {
 	key, value  string
+	order       int
 	priority    int
 	specificity cascadia.Specificity
 }
@@ -152,7 +179,7 @@ func compareDeclarations(a, b declaration) int {
 	if b.specificity.Less(a.specificity) {
 		return 1
 	}
-	return 0
+	return a.order - b.order
 }
 
 func cssSplit(s string, sep byte) []string {
@@ -193,6 +220,7 @@ func cssSplit(s string, sep byte) []string {
 func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 	var list []declaration
 	index := map[string]int{}
+	sequence := 0
 	add := func(css string, priority int, spec cascadia.Specificity) {
 		for _, item := range cssSplit(css, ';') {
 			k, v, ok := strings.Cut(item, ":")
@@ -201,7 +229,8 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 			if !ok || k == "" || k == "content" {
 				continue
 			}
-			d := declaration{k, v, priority, spec}
+			sequence++
+			d := declaration{k, v, sequence, priority, spec}
 			if strings.HasSuffix(v, "!important") {
 				d.priority += 2
 				if !o.PreserveImportant {
@@ -277,18 +306,14 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	rules := r.selectors
 	if !xml {
 		rules = nil
-		css := cssComment.ReplaceAllString(strings.Join(r.inline, "")+r.JuiceOptions.ExtraCSS, "")
-		for _, block := range strings.Split(css, "}") {
-			selector, decl, ok := strings.Cut(block, "{")
-			if !ok {
-				continue
-			}
-			for _, sel := range selectors(strings.TrimSpace(selector)) {
-				rules = append(rules, rule{selector: sel, declarations: decl})
-			}
+		css := r.JuiceOptions.ExtraCSS
+		if css == "" {
+			css = strings.Join(r.inline, "")
 		}
+		css = cssComment.ReplaceAllString(css, "")
+		rules = inlineRules(css)
 	}
-	list, err := parts(s, r.Limits.htmlDepth())
+	list, err := parts(s, r.Limits.htmlDepth(), true, xml)
 	if err != nil {
 		return "", err
 	}
@@ -328,6 +353,13 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			}
 		}
 		if len(matches) > 0 {
+			for _, match := range matches {
+				for _, v := range cssSplit(match.declarations, ';') {
+					if strings.TrimSpace(v) != "" && !strings.Contains(v, ":") {
+						return "", errors.New("Cannot read properties of undefined (reading 'indexOf')")
+					}
+				}
+			}
 			r.JuiceOptions.apply(n, matches)
 		}
 		empty := xml && (p.self || i+1 < len(list) && list[i+1].node == n)
@@ -390,4 +422,18 @@ func protectBlocks(s string, extra []Delimiters) (string, func(string) string, e
 			return values[i]
 		})
 	}, nil
+}
+
+func impliedClose(open, next string) bool {
+	switch next {
+	case "tr":
+		return open == "td" || open == "tr" || open == "th"
+	case "td":
+		return open == "td" || open == "th" || open == "thead"
+	case "th", "li", "option":
+		return open == next
+	case "p", "div", "section", "article", "address", "aside", "blockquote", "footer", "form", "header", "nav", "ol", "ul", "h1", "h2", "h3", "h4", "h5", "h6":
+		return open == "p"
+	}
+	return false
 }

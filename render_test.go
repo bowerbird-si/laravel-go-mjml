@@ -191,3 +191,51 @@ func TestImageSerialization(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReferenceFormats(t *testing.T) {
+	data, err := os.ReadFile("testdata/surface.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Source   string
+		Partials map[string]string
+		Options  struct {
+			PrinterSupport, KeepComments, SanitizeStyles, AllowMixedSyntax bool
+			ValidationLevel, ActualPath                                    string
+			JuiceOptions                                                   JuiceOptions
+			TemplateSyntax                                                 []Delimiters
+			Fonts                                                          map[string]string
+		}
+		Outputs map[string]struct{ HTML, Error string }
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		opt := c.Options
+		o := Options{Partials: c.Partials, PrinterSupport: opt.PrinterSupport, ValidationLevel: opt.ValidationLevel, ActualPath: opt.ActualPath, DropComments: !opt.KeepComments, JuiceOptions: opt.JuiceOptions, SanitizeStyles: opt.SanitizeStyles, AllowMixedSyntax: opt.AllowMixedSyntax, TemplateSyntax: opt.TemplateSyntax, NewID: func() string { return "4444444444444444" }}
+		if opt.Fonts != nil {
+			o.Fonts = []Font{}
+			for k, v := range opt.Fonts {
+				o.Fonts = append(o.Fonts, Font{k, v})
+			}
+		}
+		for _, mode := range []string{"default", "beautify", "minify"} {
+			want, ok := c.Outputs[mode]
+			if !ok {
+				t.Fatalf("case %d missing %s", i, mode)
+			}
+			o.Beautify = mode == "beautify"
+			o.Minify = mode == "minify"
+			got, err := Compile(c.Source, o)
+			msg := ""
+			if err != nil {
+				msg = err.Error()
+			}
+			if msg != want.Error || got.HTML != want.HTML {
+				t.Errorf("case %d %s mismatch, error %q", i, mode, msg)
+			}
+		}
+	}
+}

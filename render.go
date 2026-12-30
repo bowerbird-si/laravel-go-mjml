@@ -288,6 +288,9 @@ func suffix(s string) string {
 	return strings.ReplaceAll(s, " ", "-outlook ") + "-outlook"
 }
 func num(v float64) string {
+	if math.IsInf(v, 1) {
+		return "Infinity"
+	}
 	if v == 0 {
 		return "0"
 	}

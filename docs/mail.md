@@ -12,7 +12,7 @@ Use `FromMJML(subject, source, text)` for a trusted template. Pass an empty text
 
 Provide the subject, heading, preheader, paragraphs, action label, URL and footer as plain strings. The template escapes text and attributes. An action needs an absolute HTTP or HTTPS URL. Restrict its destination in the application. Each theme field accepts a three- or six-digit hexadecimal color starting with a hash.
 
-Use `Options.InlineStyles` to inline all head style blocks. Use `JuiceOptions.ExtraCSS` to append CSS. Set `SocialIconOrigin` to the HTTP or HTTPS directory containing the social icons. The compiler builds URLs and never downloads them.
+Use `Options.InlineStyles` to inline all head style blocks. Use `JuiceOptions.ExtraCSS` to replace the inline CSS. Set `SocialIconOrigin` to the HTTP or HTTPS directory containing the social icons. The compiler builds URLs and never downloads them.
 
 ## Command line
 

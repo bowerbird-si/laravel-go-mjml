@@ -150,6 +150,9 @@ func (e *element) image() string {
 	}
 	style := a.style("border border-left border-right border-top border-bottom border-radius") + "display:block;outline:none;text-decoration:none;" + a.style("height max-height")
 	ts, td := "", prop("width", px(w))
+	if math.IsInf(w, 1) {
+		td = prop("width", "NaNInfinity")
+	}
 	if a["full-width"] == "full-width" {
 		style += "min-width:100%;width:100%;max-width:100%;"
 		ts = "min-width:100%;max-width:100%;" + td
