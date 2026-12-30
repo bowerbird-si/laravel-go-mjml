@@ -14,4 +14,4 @@ See the [security policy](../SECURITY.md) for reporting instructions.
 
 Set `FilePath` to a directory such as `mail` within the loader namespace. Use `IncludePath: []string{"shared"}` to also allow references such as `../shared/footer.mjml`. All names must stay under the loader root. The default directory is the namespace root. Use forward slashes.
 
-A disallowed name produces the MJML denial comment. Set `FailOnDeniedInclude` to return an error instead. The CLI enables this option. Missing partials, cycles and loader failures return errors. Set `IgnoreIncludes` to disable an existing loader.
+A disallowed name produces the MJML denial comment. Set `FailOnDeniedInclude` to return an error instead. The CLI enables this option. Missing partials produce an include comment and a diagnostic under soft validation. Strict validation returns an error. Cycles and other loader failures return errors. Set `IgnoreIncludes` to disable an existing loader.

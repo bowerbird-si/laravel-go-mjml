@@ -26,13 +26,14 @@ type Component struct {
 
 // Node records one parsed element. Order preserves source attribute order.
 type Node struct {
-	Tag        string     `json:"tagName"`
-	Content    string     `json:"content,omitempty"`
-	File       string     `json:"file,omitempty"`
-	Line       int        `json:"line,omitempty"`
-	Attributes Attributes `json:"attributes"`
-	Order      []string   `json:"order,omitempty"`
-	Children   []*Node    `json:"children,omitempty"`
+	includeIssue string
+	Tag          string     `json:"tagName"`
+	Content      string     `json:"content,omitempty"`
+	File         string     `json:"file,omitempty"`
+	Line         int        `json:"line,omitempty"`
+	Attributes   Attributes `json:"attributes"`
+	Order        []string   `json:"order,omitempty"`
+	Children     []*Node    `json:"children,omitempty"`
 }
 
 func (n *Node) child(tag string) *Node {
@@ -215,7 +216,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			a, order := tagAttributes(raw)
 			if tag == "mj-include" {
 				if parent != nil && !p.IgnoreIncludes && (p.Loader != nil || p.Partials != nil) {
-					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
+					if err := p.include(a, file, ln, depth+len(stack), root, parent.node, &css); err != nil {
 						if err == errDenied && !p.FailOnDeniedInclude {
 							if p.OnDeniedInclude != nil {
 								p.OnDeniedInclude()
@@ -343,7 +344,7 @@ func head(root *Node) *Node {
 
 var errDenied = fmt.Errorf("include denied: %w", fs.ErrInvalid)
 
-func (p *parser) include(a Attributes, file string, depth int, root, parent *Node, css *[]*Node) error {
+func (p *parser) include(a Attributes, file string, line, depth int, root, parent *Node, css *[]*Node) error {
 	if p.Limits.MaxIncludes <= 0 || len(p.active) >= p.Limits.MaxIncludeDepth {
 		return fmt.Errorf("%w: includes", ErrLimit)
 	}
@@ -382,15 +383,21 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 		return fmt.Errorf("Circular inclusion detected on file : %s", name)
 	}
 	content, ok := p.Partials[name]
-	if !ok {
-		if p.Loader == nil {
-			return fmt.Errorf("%s: %w", name, fs.ErrNotExist)
-		}
+	if !ok && p.Loader != nil {
 		var err error
 		content, err = p.Loader(name)
-		if err != nil {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		ok = err == nil
+	}
+	if !ok {
+		message := "mj-include fails to read file : " + a["path"] + " at /" + name
+		if err := p.charge(len(message)); err != nil {
+			return err
+		}
+		parent.Children = append(parent.Children, &Node{Tag: "mj-raw", Line: line, File: file, Attributes: Attributes{}, Content: "<!-- " + message + " -->", includeIssue: message})
+		return nil
 	}
 	if a["type"] == "css" || a["type"] == "html" {
 		if err := p.charge(len(content)); err != nil {

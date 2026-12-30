@@ -39,6 +39,9 @@ func (e *ValidationError) Error() string {
 
 func (o Options) validate(n *Node, out []Diagnostic) []Diagnostic {
 	add := func(n *Node, msg string) { out = append(out, Diagnostic{n.Line, n.Tag, msg}) }
+	if n.includeIssue != "" {
+		add(n, n.includeIssue)
+	}
 	c, known := o.definition(n.Tag)
 	if n.Tag != "mjml" && known {
 		var illegal []string

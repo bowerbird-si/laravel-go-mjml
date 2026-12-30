@@ -142,3 +142,23 @@ func TestDeniedComment(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMissingInclude(t *testing.T) {
+	src := `<mjml><mj-body><mj-include path="footer.mjml"/></mj-body></mjml>`
+	o := Options{FilePath: "mail", ActualPath: "/mail/index.mjml", Partials: map[string]string{}}
+	for _, level := range []string{"soft", "strict", "skip"} {
+		o.ValidationLevel = level
+		r, err := Compile(src, o)
+		if level == "strict" {
+			var validation *ValidationError
+			if !errors.As(err, &validation) {
+				t.Fatal(err)
+			}
+		} else if err != nil || !strings.Contains(r.HTML, "<!-- mj-include fails to read file : footer.mjml at /mail/footer.mjml -->") {
+			t.Fatal(level, err)
+		}
+		if level == "skip" && len(r.Issues) > 0 || level != "skip" && (len(r.Issues) != 1 || r.Issues[0].Tag != "mj-raw") {
+			t.Fatal(level, r.Issues)
+		}
+	}
+}
