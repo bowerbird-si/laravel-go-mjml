@@ -1,4 +1,5 @@
 // Adapted from js-beautify 2.0.3 javascript/tokenizer.js (MIT). See NOTICE.
+
 package beautify
 
 import (

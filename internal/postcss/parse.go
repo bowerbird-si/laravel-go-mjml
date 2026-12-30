@@ -1,4 +1,5 @@
 // Adapted from PostCSS 8.5.35 (MIT). See NOTICE.
+
 package postcss
 
 import (

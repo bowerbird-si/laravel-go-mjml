@@ -82,3 +82,17 @@ if [[ ${MIXED_TAGS:-0} == 1 ]]; then
     for pid in "${pids[@]}"; do wait "$pid"; done
   done
 fi
+if [[ ${NEWSLETTERS:-0} == 1 ]]; then
+  for variant in newsletter newsletter-damage; do
+    seeds=(823080025 735020014 736020017 796612024)
+    if [[ $variant == newsletter-damage ]]; then
+      seeds=(843080029 735020014 736020017 737020020)
+    fi
+    pids=()
+    for seed in "${seeds[@]}"; do
+      (node mixed-tags.cjs "$seed" 10000 "$variant" | ./check 10000) &
+      pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "$pid"; done
+  done
+fi

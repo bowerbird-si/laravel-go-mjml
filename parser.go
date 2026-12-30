@@ -1,4 +1,5 @@
 // Adapted from mjml-parser-xml 5.4.1 (MIT).
+
 package mjml
 
 import (
@@ -217,6 +218,11 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			tag := event.Data
 			single := kind == html.SelfClosingTagToken
 			if literal != nil {
+				// Implied closes also change which paragraph a later
+				// explicit closing tag matches inside literal markup.
+				for len(stack) > 0 && stack[len(stack)-1] != literal && dom.ImpliedClose(stack[len(stack)-1].tag, tag) {
+					stack = stack[:len(stack)-1]
+				}
 				if !single {
 					stack = append(stack, &frame{tag: tag})
 				}
@@ -283,12 +289,17 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			if i < 0 {
 				// In HTML mode htmlparser2 synthesizes an opening p or br
 				// for a closing tag without a matching start.
-				if parent != nil && literal == nil && (tag == "p" || tag == "br") {
+				if literal == nil && (tag == "p" || tag == "br") {
 					if p.Limits.MaxElements <= 0 {
 						return nil, fmt.Errorf("%w: elements", ErrLimit)
 					}
 					p.Limits.MaxElements--
-					parent.node.Children = append(parent.node.Children, &Node{Tag: tag, Line: ln, Attributes: Attributes{}, File: file})
+					implied := &Node{Tag: tag, Line: ln, Attributes: Attributes{}, File: file}
+					if parent == nil {
+						root = implied
+					} else {
+						parent.node.Children = append(parent.node.Children, implied)
+					}
 				}
 				continue
 			}
@@ -310,7 +321,9 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		if i := strings.IndexAny(rest, " /\t\n\r\f"); i > 0 {
 			if name := strings.ToLower(rest[:i]); name != literal.tag {
 				if c, _ := p.definition(name); c.Ending {
-					literal = nil
+					// MJML slices to the closing marker of the tag that
+					// takes the ending-tag counter back to zero.
+					literal.tag = name
 				}
 			}
 		}

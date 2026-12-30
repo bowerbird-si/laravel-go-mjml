@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -180,7 +181,8 @@ func (o Options) protect(s string, detected variableTypes) (string, func(string)
 	if !detected.value && !detected.property && !detected.block {
 		return s, func(v string) string { return v }, nil
 	}
-	prefix := "MJMLCSSVAR"
+	// Preserve the width of MJML’s variable_temp_N in CSS diagnostics.
+	prefix := "MJMLCSSVAR_"
 	for strings.Contains(s, prefix) {
 		prefix += "_"
 		if len(prefix) > 128 {
@@ -203,9 +205,10 @@ func (o Options) protect(s string, detected variableTypes) (string, func(string)
 		if property && !detected.property || !property && !detected.value {
 			continue
 		}
-		var patterns []*regexp.Regexp
+		var patterns, values []*regexp.Regexp
 		for _, d := range syntax {
 			tok := "(?s)" + regexp.QuoteMeta(d.Prefix) + ".*?" + regexp.QuoteMeta(d.Suffix)
+			values = append(values, regexp.MustCompile(tok))
 			if property {
 				tok = "(" + tok + ")" + cssSpace + "*:"
 			} else {
@@ -214,15 +217,35 @@ func (o Options) protect(s string, detected variableTypes) (string, func(string)
 			patterns = append(patterns, regexp.MustCompile(tok))
 		}
 		s = transform(s, func(raw string, inline bool) string {
-			for _, re := range patterns {
-				raw = re.ReplaceAllStringFunc(raw, func(m string) string {
-					loc := re.FindStringSubmatchIndex(m)
+			for i, re := range patterns {
+				// MJML locates variables after colons, then replaces each
+				// token at its first occurrence, including in shorthands.
+				// Queue substitutions by token to avoid rescanning the style.
+				keys := map[string][]string{}
+				for _, loc := range re.FindAllStringSubmatchIndex(raw, -1) {
+					token := raw[loc[2]:loc[3]]
 					key := prefix + strconv.Itoa(len(tokens)) + "END"
-					tokens = append(tokens, m[loc[2]:loc[3]])
+					tokens = append(tokens, token)
 					if property {
-						return "--" + key + ":"
+						text := raw[loc[0]:loc[1]]
+						keys[text] = append(keys[text], "--"+key+":")
+					} else {
+						keys[token] = append(keys[token], " "+key+" ")
 					}
-					return m[:loc[2]] + " " + key + " "
+				}
+				if len(keys) == 0 {
+					continue
+				}
+				if !property {
+					re = values[i]
+				}
+				raw = re.ReplaceAllStringFunc(raw, func(m string) string {
+					q := keys[m]
+					if len(q) == 0 {
+						return m
+					}
+					keys[m] = q[1:]
+					return q[0]
 				})
 			}
 			if inline {

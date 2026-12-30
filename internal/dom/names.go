@@ -1,4 +1,5 @@
 // Adapted from htmlparser2 and dom-serializer (MIT). See NOTICE.
+
 package dom
 
 import "strings"

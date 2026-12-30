@@ -1,4 +1,5 @@
 // Adapted from SVGO 4.1.0 mergeStyles, inlineStyles and minifyStyles (MIT).
+
 package htmlnano
 
 import (
@@ -24,18 +25,13 @@ type svgMatch struct {
 
 func svgStyles(root *html.Node) {
 	var styles []*html.Node
-	scripts := false
+	scripts := hasEvent(root)
 	for n := range root.Descendants() {
 		if n.Type != html.ElementNode {
 			continue
 		}
-		if n.Data == "script" {
+		if n.Data == "script" || hasEvent(n) {
 			scripts = true
-		}
-		for _, a := range n.Attr {
-			if strings.HasPrefix(a.Key, "on") {
-				scripts = true
-			}
 		}
 		if n.Data == "style" && n.FirstChild != nil {
 			styles = append(styles, n)
@@ -117,6 +113,15 @@ func svgStyles(root *html.Node) {
 					priority := 100*strings.Count(name, "#") + 10*(strings.Count(name, ".")+strings.Count(name, "[")) + strings.Count(name, " ")
 					hits[node] = append(hits[node], svgMatch{name, body, priority})
 				} else if len(nodes) != 0 || scripts || err != nil || strings.ContainsAny(name, "[:") {
+					// A negated condition can change at runtime. Drop the
+					// rule only when its subject is absent altogether.
+					if subject, _, ok := strings.Cut(base, ":not("); ok && subject != "" && len(nodes) == 0 && !scripts && err == nil {
+						if group, parseErr := selector.Parse(subject, true); parseErr == nil {
+							if candidates, matchErr := index.Select(group); matchErr == nil && len(candidates) == 0 {
+								continue
+							}
+						}
+					}
 					keep = append(keep, name)
 				}
 			}
@@ -233,7 +238,11 @@ func svgInline(value string) string {
 		if important {
 			v += "!important"
 		}
-		if _, ok := values[k]; ok {
+		if prior, ok := values[k]; ok {
+			// CSSO preserves prefixed fallbacks for older mail clients.
+			if strings.HasPrefix(prior, "-webkit-") && !strings.HasPrefix(v, "-webkit-") {
+				v = prior + ";" + k + ":" + v
+			}
 			order = slices.DeleteFunc(order, func(v string) bool { return v == k })
 		}
 		order = append(order, k)

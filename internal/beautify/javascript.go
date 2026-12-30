@@ -1,4 +1,5 @@
 // Adapted from js-beautify 2.0.3 javascript/beautifier.js (MIT). See NOTICE.
+
 package beautify
 
 import (

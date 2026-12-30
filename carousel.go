@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -172,7 +173,11 @@ func (e *element) carousel() string {
 			w := cmp.Or(a["tb-width"], "110px")
 			ts := "border:" + b["tb-border"] + ";border-radius:" + b["tb-border-radius"] + ";display:" + display + ";overflow:hidden;width:" + w + ";"
 			class := "mj-carousel-thumbnail " + base + "-thumbnail " + base + "-thumbnail-" + index + " " + strings.ReplaceAll(suffix(cls), "-outlook", "-thumbnail")
-			thumbs.WriteString("<a" + attr("style", ts) + attr("href", "#"+index) + b.attrs("target") + attr("class", class) + " ><label" + attr("for", radio) + `><img style="display:block;width:100%;height:auto;"` + optional("src", cmp.Or(b["thumbnails-src"], b["src"])) + b.attrs("alt") + attr("width", num(intVal(w))) + " /></label></a>")
+			src := b.attrs("src")
+			if thumbnail := b["thumbnails-src"]; thumbnail != "" {
+				src = attr("src", thumbnail)
+			}
+			thumbs.WriteString("<a" + attr("style", ts) + attr("href", "#"+index) + b.attrs("target") + attr("class", class) + " ><label" + attr("for", radio) + `><img style="display:block;width:100%;height:auto;"` + src + b.attrs("alt") + attr("width", num(intVal(w))) + " /></label></a>")
 		}
 		style := "border-radius:" + b["border-radius"] + ";display:block;width:" + e.width + ";max-width:100%;height:auto;"
 		img := "<img" + b.attrs("title src alt") + attr("style", style) + attr("width", num(intVal(e.width))) + ` border="0" />`

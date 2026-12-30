@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -14,7 +15,7 @@ func (e *element) hero() string {
 		}
 		return prop(key, value)
 	}
-	w := px(floatVal(e.width) - a.side("padding", "left") - a.side("padding", "right"))
+	w := px(floatVal(e.width) - (a.side("padding", "left") + a.side("padding", "right")))
 	img := "border:0;"
 	if h, ok := a["background-height"]; ok {
 		img += prop("height", h)
@@ -23,7 +24,10 @@ func (e *element) hero() string {
 	url := a["background-url"]
 	bg := a["background-color"]
 	if url != "" {
-		bg += " url('" + url + "') no-repeat " + a["background-position"] + " / cover"
+		if bg != "" {
+			bg += " "
+		}
+		bg += "url('" + url + "') no-repeat " + a["background-position"] + " / cover"
 	}
 	style := prop("background", bg) + a.style("background-position") + "background-repeat:no-repeat;" + a.style("border-radius padding padding-top padding-left padding-right padding-bottom vertical-align")
 	content := e.heroContent(w)

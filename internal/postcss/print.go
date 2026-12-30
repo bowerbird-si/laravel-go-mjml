@@ -1,4 +1,5 @@
 // Adapted from the PostCSS stringifier (MIT). See NOTICE.
+
 package postcss
 
 import (

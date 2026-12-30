@@ -1,4 +1,5 @@
 // Code generated from mjml-preset-core and mjml-core 5.4.1 (MIT) by preset.cjs. DO NOT EDIT.
+
 package mjml
 
 var preset = map[string]Component{

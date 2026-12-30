@@ -1,5 +1,6 @@
 // Adapted from SVGO 4.1.0 cleanupIds, removeUselessDefs, moveGroupAttrsToElems,
 // removeUnusedNS, sortDefsChildren and the default preset (MIT). See NOTICE.
+
 package htmlnano
 
 import (
@@ -23,7 +24,7 @@ func validNS(n *html.Node) bool {
 		}
 	}
 	for _, a := range n.Attr {
-		if !xmlName.MatchString(a.Key) {
+		if !xmlName.MatchString(a.Key) || strings.Contains(a.Val, "&") && !validEntityText(a.Val) {
 			return false
 		}
 		ns, _, ok := strings.Cut(a.Key, ":")
@@ -43,6 +44,28 @@ func inheritedNS(n *html.Node, ns string) string {
 		}
 	}
 	return ""
+}
+func promoteDefinitions(n *html.Node) {
+	var collect func(*html.Node)
+	var useful []*html.Node
+	collect = func(parent *html.Node) {
+		for c := parent.FirstChild; c != nil; {
+			next := c.NextSibling
+			parent.RemoveChild(c)
+			if c.Type == html.ElementNode {
+				if has(c, "id") || c.Data == "style" {
+					useful = append(useful, c)
+				} else {
+					collect(c)
+				}
+			}
+			c = next
+		}
+	}
+	collect(n)
+	for _, c := range useful {
+		n.AppendChild(c)
+	}
 }
 func svgClean(root *html.Node) {
 	editors := map[string]bool{}
@@ -64,10 +87,10 @@ func svgClean(root *html.Node) {
 	refs := svgRefs(root)
 	used := map[string]bool{}
 	filter := false
-	dynamic := false
+	dynamic := hasEvent(root)
 	var cssStroke, cssURL bool
 	for n := range root.Descendants() {
-		if n.Data == "style" && n.FirstChild != nil || n.Data == "script" {
+		if n.Data == "style" && n.FirstChild != nil || n.Data == "script" || hasEvent(n) {
 			dynamic = true
 		}
 		if n.Data == "style" && n.FirstChild != nil {
@@ -84,6 +107,22 @@ func svgClean(root *html.Node) {
 			return
 		}
 		if n.Data == "foreignObject" {
+			if v := attr(n, "style"); v != "" {
+				put(n, "style", svgInline(v))
+			}
+			// The style and ID passes visit embedded HTML even though
+			// the SVG attribute filter skips the foreign subtree.
+			for child := range n.Descendants() {
+				for i, a := range child.Attr {
+					if a.Key == "style" {
+						a.Val = svgInline(a.Val)
+					}
+					if refs != nil {
+						a.Val = references(a.Key, a.Val, func(id string) string { return refs[id] })
+					}
+					child.Attr[i].Val = a.Val
+				}
+			}
 			for c := n.FirstChild; c != nil; {
 				next := c.NextSibling
 				if c.Type == html.TextNode && jswhite.Trim(c.Data) == "" {
@@ -92,6 +131,11 @@ func svgClean(root *html.Node) {
 				c = next
 			}
 			return
+		}
+		// removeUselessDefs promotes referenced descendants out of
+		// anonymous containers before checking allowed children.
+		if n.Data == "defs" || !has(n, "id") && slices.Contains(spec.ElemsGroups["nonRendering"], n.Data) {
+			promoteDefinitions(n)
 		}
 		preserve := slices.Contains(spec.TextElems, n.Data)
 		if len(editors) > 0 {
@@ -123,7 +167,7 @@ func svgClean(root *html.Node) {
 				e := spec.Elems[n.Data]
 				_, known := spec.Elems[c.Data]
 				ns, _, _ := strings.Cut(c.Data, ":")
-				if editors[ns] || !strings.Contains(c.Data, ":") && (!known || len(e.Content) > 0 && !slices.Contains(e.Content, c.Data)) {
+				if editors[ns] || c.Data != "foreignObject" && !strings.Contains(c.Data, ":") && (!known || len(e.Content) > 0 && !slices.Contains(e.Content, c.Data)) {
 					n.RemoveChild(c)
 				} else {
 					walk(c)

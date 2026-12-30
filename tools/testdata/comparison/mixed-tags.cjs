@@ -109,7 +109,12 @@ function el(t, body = '', extra = {}, max = 5) {
     )}${body === null ? p([' />', '/>', `></mj-${t}>`]) : `>${ws()}${body}${ws()}</mj-${t}>`}`
 }
 const ws = () => p(['', '', ' ', '\n', '\n  ', '\t'])
-const { px, pc, col, url, words, html, css } = require('./tag-vocabulary.cjs')({
+const variant = process.argv[4]
+const vocabulary =
+  variant === 'newsletter' || variant === 'newsletter-damage'
+    ? require('./newsletter-vocabulary.cjs')
+    : require('./tag-vocabulary.cjs')
+const { px, pc, col, url, words, html, css } = vocabulary({
   p,
   ch,
   n,
@@ -289,7 +294,8 @@ async function main() {
   for (let i = 0; i < count; i++) {
     st = Math.imul(base + i, 2654435761) | 0
     let source = `<mjml${ch(0.2) ? ' lang="pt-BR"' : ''}${ch(0.1) ? ' dir="rtl"' : ''}${ch(0.05) ? ' owa="desktop"' : ''}>${ch(0.85) ? `<mj-head>${head()}</mj-head>` : ''}${ws()}${el('body', Array.from({ length: n(1, 4) }, top).join(ws()), {}, 3)}</mjml>`
-    let k = process.argv[4] === 'damage' ? n(1, 4) : 0
+    let k =
+      variant === 'damage' || variant === 'newsletter-damage' ? n(1, 4) : 0
     while (k--) {
       const c = source,
         L = c.length,

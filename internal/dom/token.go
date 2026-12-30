@@ -1,4 +1,5 @@
 // Adapted from htmlparser2 7, 9 and 10 (MIT). See NOTICE.
+
 package dom
 
 import (
@@ -378,7 +379,7 @@ func ScanMJML(src string) func(func(Event) bool) {
 			before := s.input
 			t := s.next()
 			raw := before[:len(before)-len(s.input)]
-			if t.kind == html.ErrorNode || raw == "<!--" {
+			if t.kind == html.ErrorNode || raw == "<!--" && t.kind == html.CommentNode {
 				return
 			}
 			e := Event{Raw: raw, Data: t.data, Attrs: t.attrs}

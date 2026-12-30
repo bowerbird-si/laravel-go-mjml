@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -186,6 +187,9 @@ var percent = regexp.MustCompile(`^\d+(\.\d+)?%$`)
 func (e *element) vml(content, x, y string, full bool) string {
 	a := e.a
 	style := prop("width", e.width)
+	if e.index < 0 {
+		style = ""
+	}
 	if full {
 		style = "mso-width-percent:1000;"
 	}

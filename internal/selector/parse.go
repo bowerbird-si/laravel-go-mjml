@@ -1,5 +1,6 @@
-// Package selector parses and evaluates CSS selectors on HTML and XML trees.
 // Adapted from css-what 6.2.2 and css-select 5.2.2. See NOTICE.
+
+// Package selector parses and evaluates CSS selectors on HTML and XML trees.
 package selector
 
 import (

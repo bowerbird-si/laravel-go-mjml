@@ -1,5 +1,6 @@
-// Package dom implements the HTML and XML trees used in MJML rendering.
 // Adapted from htmlparser2, domhandler and dom-serializer. See NOTICE.
+
+// Package dom implements the HTML and XML trees used in MJML rendering.
 package dom
 
 import (

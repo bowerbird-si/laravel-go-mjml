@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (

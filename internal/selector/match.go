@@ -1,4 +1,5 @@
 // Adapted from css-select 5.2.2 and cheerio-select 2.1.0. See NOTICE.
+
 package selector
 
 import (

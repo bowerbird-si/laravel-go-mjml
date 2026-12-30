@@ -1,4 +1,5 @@
 // Adapted from the SVGO 4.1.0 default preset and _collections (MIT). See NOTICE.
+
 package htmlnano
 
 import (
@@ -179,7 +180,7 @@ func paint(n *html.Node) {
 func styleValue(n *html.Node, k string) string {
 	for _, part := range strings.Split(attr(n, "style"), ";") {
 		if name, v, _ := strings.Cut(part, ":"); name == k {
-			return v
+			return strings.TrimSuffix(v, "!important")
 		}
 	}
 	return attr(n, k)

@@ -1,4 +1,5 @@
 // Adapted from Juice 11.1.1 and Slick 1.12.2 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -373,7 +374,10 @@ func (r *renderer) resolveValue(all styles, el *styledElement, value string, dep
 		i := loc[0]
 		j := matchingEnd(value, loc[1]-1, '(', ')')
 		if j < 0 {
-			break
+			// Juice can still resolve complete inner functions in a truncated value.
+			out.WriteString(value[:loc[1]])
+			value = value[loc[1]:]
+			continue
 		}
 		out.WriteString(value[:i])
 		name, fallback, _ := strings.Cut(value[loc[1]:j], ",")

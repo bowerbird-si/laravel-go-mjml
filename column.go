@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -33,6 +34,9 @@ func (e *element) innerWidth() string {
 		if u == "%" {
 			v = floatVal(e.width) * v / 100
 		}
+	}
+	if e.Tag == "mj-group" {
+		return px(v - (a.side("padding", "left") + a.side("padding", "right")))
 	}
 	return px(v - a.horizontal() - a.borderWidth("inner-border", "left") - a.borderWidth("inner-border", "right"))
 }

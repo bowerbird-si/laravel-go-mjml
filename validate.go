@@ -1,4 +1,5 @@
 // Adapted from mjml-validator and mjml-core 5.4.1 (MIT).
+
 package mjml
 
 import (

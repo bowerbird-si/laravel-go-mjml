@@ -1,4 +1,5 @@
 // Adapted from mjml-accordion, mjml-navbar and mjml-social 5.4.1 (MIT).
+
 package mjml
 
 const accordionCSS = `

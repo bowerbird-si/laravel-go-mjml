@@ -1,5 +1,6 @@
-// Package postcss implements the CSS parser and lite preset used by MJML.
 // Adapted from PostCSS 8.5.35 (MIT). See NOTICE.
+
+// Package postcss implements the CSS parser and lite preset used by MJML.
 package postcss
 
 import (

@@ -1,4 +1,5 @@
 // Adapted from css-select 5.2.2 and nth-check 2.1.1. See NOTICE.
+
 package selector
 
 import (

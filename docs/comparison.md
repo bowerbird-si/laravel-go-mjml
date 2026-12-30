@@ -143,6 +143,8 @@ The table counts exact matches by output mode. Each cell gives the number withou
 | Edited mail | 1,969 / 4,699 | 1,840 / 4,828 | 855 / 5,809 | 20,000 |
 | Edited public fixtures | 5,896 / 7,438 | 5,881 / 7,452 | 5,845 / 7,488 | 40,000 |
 
+Set `NEWSLETTERS=1` to compare 40,000 newsletter templates and 40,000 more with random edits. The templates include tracking snippets, mail merge tags, long lines, CSS colour functions and SVG effects. The seeds are in `tools/testdata/comparison/run.sh`. Regenerate the smaller regression set from the module root with `node tools/testdata/comparison/formatting.cjs > testdata/formatting.json` using MJML 5.4.1.
+
 ## Second HTML vocabulary
 
 Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. The table counts byte-for-byte matches.

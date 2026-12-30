@@ -1,5 +1,6 @@
-// Package htmlnano implements the HTML minification passes used by MJML.
 // Adapted from htmlnano 3.3.1, posthtml-parser and posthtml-render. See NOTICE.
+
+// Package htmlnano implements the HTML minification passes used by MJML.
 package htmlnano
 
 import (
@@ -148,7 +149,14 @@ func minify(src string, o Options, depth, limit int, nested bool) (string, error
 			if n.Type != html.ElementNode || has(n, "integrity") {
 				continue
 			}
-			t, _, _ := strings.Cut(attr(n, "type"), ";")
+			// Template rules normalize attribute names before matching.
+			var mime string
+			for _, a := range n.Attr {
+				if strings.EqualFold(a.Key, "type") {
+					mime = a.Val
+				}
+			}
+			t, _, _ := strings.Cut(mime, ";")
 			if strings.EqualFold(n.Data, "template") || strings.EqualFold(n.Data, "script") && !has(n, "src") && templates.MatchString(strings.ToLower(jswhite.Trim(t))) {
 				s, err := render(n, limit)
 				if err != nil {

@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -86,7 +87,11 @@ func (r *renderer) headChildren(h *Node, outer bool) {
 			if !ok {
 				url = "undefined"
 			}
-			r.fonts.set(a["name"], url)
+			name, present := a["name"]
+			if !present {
+				name = "undefined"
+			}
+			r.fonts.set(name, url)
 		case "mj-style":
 			if a["inline"] == "inline" || r.InlineStyles {
 				r.inline = append(r.inline, n.Content)
@@ -212,7 +217,7 @@ func (r *renderer) fontTags(content string) string {
 		if !r.charge(families.Len() / 4) {
 			return ""
 		}
-		if name == "" || !strings.Contains(families.String(), strings.ToLower(name)) {
+		if families.Len() == 0 || !strings.Contains(families.String(), strings.ToLower(name)) {
 			continue
 		}
 		url := r.fonts.values[name]

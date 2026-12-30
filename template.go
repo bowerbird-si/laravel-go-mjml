@@ -1,4 +1,5 @@
 // Adapted from laravel-rust-mjml 0.4 (MIT).
+
 package mjml
 
 import (

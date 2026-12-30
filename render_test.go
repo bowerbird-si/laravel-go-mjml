@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 import (
@@ -193,7 +194,7 @@ func TestImageSerialization(t *testing.T) {
 }
 
 func TestReferenceFormats(t *testing.T) {
-	for _, name := range []string{"surface", "interactions", "endings"} {
+	for _, name := range []string{"surface", "interactions", "endings", "formatting"} {
 		t.Run(name, func(t *testing.T) { checkReferenceFormats(t, name) })
 	}
 }

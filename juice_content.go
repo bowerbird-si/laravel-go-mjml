@@ -1,4 +1,5 @@
 // Adapted from Juice 11.1.1 (MIT). See NOTICE.
+
 package mjml
 
 import (

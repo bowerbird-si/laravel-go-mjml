@@ -1,5 +1,6 @@
 // Adapted from cssnano-preset-lite, postcss-discard-comments,
 // postcss-normalize-whitespace and postcss-discard-empty (MIT). See NOTICE.
+
 package postcss
 
 import (

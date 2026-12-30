@@ -1,10 +1,16 @@
 // Adapted from postcss-selector-parser (MIT). See NOTICE.
+
 package postcss
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// A pseudo immediately followed by a namespace separator contributes
+// both its pseudo name and the namespace to the serialized selector.
+var pseudoNamespace = regexp.MustCompile(`:([a-zA-Z_][-a-zA-Z_0-9]*)\|\*`)
 
 // discard-comments invokes the selector parser only for selectors with
 // comment delimiters. It accepts CSS extensions such as /deep/ and &.
@@ -115,7 +121,7 @@ func selectorComments(s string) (string, error) {
 	if attribute {
 		return "", selectorError("Expected a closing square bracket.")
 	}
-	return uncomment(out.String(), true), nil
+	return uncomment(pseudoNamespace.ReplaceAllString(out.String(), ":$1$1|*"), true), nil
 }
 
 // Keep the selector parser's diagnostic spelling and punctuation intact.

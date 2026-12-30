@@ -6,6 +6,14 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
+### Fixed
+
+- Restore MJML 5.4.1 output for SVG colours, transforms, paths and references, inline CSS,
+  raw markup, font links and group widths. Match the CSS error column after template variables.
+- Keep source attribution out of package descriptions in Go documentation.
+
 ## [0.1.1] - 2026-12-30
 
 ### Deprecated

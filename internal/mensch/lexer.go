@@ -1,5 +1,6 @@
-// Package mensch parses the CSS syntax accepted by Juice.
 // Adapted from Mensch 0.3.4 (MIT). See NOTICE.
+
+// Package mensch parses the CSS syntax accepted by Juice.
 package mensch
 
 import (

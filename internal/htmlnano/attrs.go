@@ -1,4 +1,5 @@
 // Adapted from the htmlnano 3.3.1 attribute modules (MIT). See NOTICE.
+
 package htmlnano
 
 import (

@@ -1,5 +1,6 @@
-// Package beautify formats HTML, JavaScript and CSS using MJML's js-beautify settings.
 // Adapted from js-beautify 2.0.3 (MIT). See NOTICE.
+
+// Package beautify formats HTML, JavaScript and CSS using MJML's js-beautify settings.
 package beautify
 
 import (

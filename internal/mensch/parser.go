@@ -1,4 +1,5 @@
 // Adapted from Mensch 0.3.4 (MIT). See NOTICE.
+
 package mensch
 
 import "strings"

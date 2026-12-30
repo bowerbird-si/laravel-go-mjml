@@ -1,4 +1,5 @@
 // Adapted from MJML 5.4.1 (MIT). See NOTICE.
+
 package mjml
 
 // CSS priority and presentation attributes follow Juice 11.1.1 (MIT).
@@ -68,7 +69,9 @@ func (r *renderer) addSelector(n *Node) {
 	}
 	if sel, err := selector.Parse(n.Attributes["path"], true); err == nil {
 		r.selectors = append(r.selectors, rule{selector: sel, attrs: attrs})
-	} else if len(attrs) > 0 {
+	} else if len(attrs) == 0 {
+		r.selectors = append(r.selectors, rule{})
+	} else {
 		r.selectors = append(r.selectors, rule{invalid: err})
 	}
 }

@@ -1,4 +1,5 @@
 // Adapted from SVGO 4.1.0 mergePaths and _path (MIT). See NOTICE.
+
 package htmlnano
 
 import (

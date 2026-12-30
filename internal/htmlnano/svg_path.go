@@ -1,4 +1,5 @@
 // Adapted from SVGO 4.1.0 lib/path, convertShapeToPath and convertPathData (MIT).
+
 package htmlnano
 
 import (
@@ -15,13 +16,22 @@ type segment struct {
 }
 
 var arity = [256]int{'m': 2, 'l': 2, 't': 2, 'q': 4, 's': 4, 'c': 6, 'a': 7, 'h': 1, 'v': 1}
-var number = regexp.MustCompile(`^[+-]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:[eE][+-]?[0-9]+)?`)
+
+const numberPattern = `[+-]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:[eE][+-]?[0-9]+)?`
+
+var number = regexp.MustCompile("^" + numberPattern)
 
 func parsePath(s string) []segment {
 	var path []segment
 	var op byte
 	for {
-		s = strings.TrimLeft(s, ", \t\r\n")
+		s = strings.TrimLeft(s, " \t\r\n")
+		if op != 0 && strings.HasPrefix(s, ",") {
+			s = strings.TrimLeft(s[1:], " \t\r\n")
+			if number.FindString(s) == "" {
+				break
+			}
+		}
 		if s == "" {
 			break
 		}
@@ -48,7 +58,15 @@ func parsePath(s string) []segment {
 					s = s[len(tok):]
 				}
 				path = append(path, segment{op, extra})
+				// Extra coordinates leave an incomplete argument list.
+				if len(extra) > 0 {
+					return path
+				}
 				op = 0
+				continue
+			}
+			s = strings.TrimLeft(s, " \t\r\n")
+			if len(s) > 0 && (arity[s[0]|32] > 0 || s[0]|32 == 'z') {
 				continue
 			}
 		}
@@ -57,7 +75,10 @@ func parsePath(s string) []segment {
 		}
 		a := make([]float64, arity[op|32])
 		for j := range a {
-			s = strings.TrimLeft(s, ", \t\r\n")
+			s = strings.TrimLeft(s, " \t\r\n")
+			if j > 0 && strings.HasPrefix(s, ",") {
+				s = strings.TrimLeft(s[1:], " \t\r\n")
+			}
 			v := number.FindString(s)
 			if op|32 == 'a' && (j == 3 || j == 4) {
 				if len(s) == 0 || s[0] != '0' && s[0] != '1' {
@@ -153,7 +174,15 @@ func optimizePath(n *html.Node, cssStroke bool) {
 	}
 	safe := stroke == "" || stroke == "none" || cap == "round" && inherited(n, "stroke-linejoin") == "round"
 	marker := inherited(n, "marker-mid") != "" || styleValue(n, "marker-mid") != ""
-	mat := pathTransform(n)
+	hadTransform := has(n, "transform")
+	mat, valid := pathTransform(n)
+	if !valid {
+		// SVGO applies an empty matrix for a malformed transform. Its
+		// resulting path has no usable coordinates on the next pass.
+		del(n, "d")
+		return
+	}
+
 	for i := 0; i < len(path); i++ {
 		if mat == identity && path[i].cmd|32 == 'c' && i+1 < len(path) {
 			if arcs, count := joinCurves(path[i:], x, y); count > 0 {
@@ -198,7 +227,7 @@ func optimizePath(n *html.Node, cssStroke bool) {
 		if i == 0 {
 			baseX, baseY, bx, by = 0, 0, 0, 0
 		}
-		if c == 'a' && mat != identity {
+		if c == 'a' && hadTransform && !has(n, "transform") {
 			mat.arc(a, u-x, v-y)
 		}
 		if relative && i > 0 {
@@ -225,6 +254,11 @@ func optimizePath(n *html.Node, cssStroke bool) {
 		if c == 's' || c == 't' {
 			if c == 's' && previous != 'c' || c == 't' && previous != 'q' {
 				rx, ry = 0, 0
+			}
+			// Apply the same accumulated rounding correction to the reflected control point.
+			if c == 't' && previous == 'q' {
+				rx += baseX - bx
+				ry += baseY - by
 			}
 			a = append([]float64{rx, ry}, a...)
 			if c == 's' {

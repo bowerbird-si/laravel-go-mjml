@@ -1,4 +1,5 @@
 // Adapted from the SVGO 4.1.0 default preset (MIT). See NOTICE.
+
 package htmlnano
 
 import (
@@ -110,6 +111,7 @@ func svgRefs(root *html.Node) map[string]string {
 	if defsOnly(root) {
 		return nil
 	}
+	deoptimized := hasEvent(root)
 	ids := map[string]bool{}
 	if id := attr(root, "id"); id != "" {
 		ids[id] = true
@@ -130,13 +132,11 @@ func svgRefs(root *html.Node) map[string]string {
 		if n.Type != html.ElementNode {
 			continue
 		}
-		if (n.Data == "script" || n.Data == "style") && n.FirstChild != nil {
-			return nil
+		if (n.Data == "script" || n.Data == "style") && n.FirstChild != nil || hasEvent(n) {
+			deoptimized = true
+			continue
 		}
 		for _, a := range n.Attr {
-			if strings.HasPrefix(a.Key, "on") {
-				return nil
-			}
 			references(a.Key, a.Val, collect)
 		}
 		if id := attr(n, "id"); id != "" {
@@ -146,6 +146,9 @@ func svgRefs(root *html.Node) map[string]string {
 				ids[id] = true
 			}
 		}
+	}
+	if deoptimized {
+		return nil
 	}
 	refs := map[string]string{}
 	next := 0
@@ -200,7 +203,7 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 		}
 		v = numeric(k, v)
 		if slices.Contains(spec.ColorsProps, k) {
-			if len(v) >= 4 && strings.EqualFold(v[:4], "rgb(") && strings.HasSuffix(v, ")") && strings.Count(v, ",") == 2 {
+			if len(v) >= 4 && strings.EqualFold(v[:4], "rgb(") && strings.HasSuffix(v, ")") {
 				v = rgbColor(v, true)
 			} else {
 				if v != "currentColor" && !strings.Contains(v, "url(") && !strings.Contains(v, "var(") {
@@ -275,7 +278,9 @@ func hidden(n *html.Node) bool {
 	return false
 }
 
+var invalidStyleEnd = regexp.MustCompile(`!\s*(?:;|$)`)
 var invalidCSSName = regexp.MustCompile(`(^|;)\s*[0-9][a-zA-Z_-][\w-]*:`)
+var namedEntity = regexp.MustCompile(`&[A-Za-z][A-Za-z0-9]+;`)
 var xmlEntity = regexp.MustCompile(`&(?:amp|apos|quot|gt|lt|#[0-9]+|#[xX][0-9a-fA-F]+);`)
 
 func validXMLText(n *html.Node) bool {
@@ -285,10 +290,40 @@ func validXMLText(n *html.Node) bool {
 	if strings.Contains(n.Data, "<") {
 		return false
 	}
-	if strings.Contains(n.Data, "&nbsp;") {
-		return !strings.Contains(xmlEntity.ReplaceAllString(strings.ReplaceAll(n.Data, "&nbsp;", ""), ""), "&")
+	return n.Parent.Data == "script" || validEntityText(n.Data)
+}
+
+// The XML reader recognises HTML 4 character entities.
+func entityName(s string) (string, bool) {
+	name := s[1 : len(s)-1]
+	value, ok := xml.HTMLEntity[name]
+	if !ok {
+		value, ok = xml.HTMLEntity[strings.ToLower(name)]
 	}
-	return n.Parent.Data == "script" || !strings.Contains(n.Data, "&") || !strings.Contains(xmlEntity.ReplaceAllString(n.Data, ""), "&")
+	return value, ok
+}
+func unescapeSVG(value string) string {
+	return html.UnescapeString(namedEntity.ReplaceAllStringFunc(value, func(s string) string {
+		if _, ok := xml.HTMLEntity[s[1:len(s)-1]]; !ok {
+			if _, ok := entityName(s); ok {
+				return strings.ToLower(s)
+			}
+		}
+		return s
+	}))
+}
+func validEntityText(value string) bool {
+	if strings.Contains(value, "&") {
+		text := xmlEntity.ReplaceAllString(value, "")
+		text = namedEntity.ReplaceAllStringFunc(text, func(s string) string {
+			if _, ok := entityName(s); ok {
+				return ""
+			}
+			return s
+		})
+		return !strings.Contains(text, "&")
+	}
+	return true
 }
 
 func svg(root *html.Node, depth int) (string, bool) {
@@ -305,6 +340,10 @@ func svg(root *html.Node, depth int) (string, bool) {
 	}
 	var titles []*html.Node
 	for n := range root.Descendants() {
+		// An internal double hyphen makes a comment invalid XML.
+		if n.Type == html.CommentNode && len(n.Data) >= 7 && strings.Contains(n.Data[4:len(n.Data)-3], "--") {
+			return "", false
+		}
 		if !validNS(n) {
 			return "", false
 		}
@@ -355,28 +394,28 @@ func svg(root *html.Node, depth int) (string, bool) {
 		n.Parent.RemoveChild(n)
 	}
 	for i, a := range root.Attr {
-		root.Attr[i].Val = html.UnescapeString(a.Val)
+		root.Attr[i].Val = unescapeSVG(a.Val)
 	}
 	for n := range root.Descendants() {
 		if n.Type == html.TextNode && !strings.Contains(n.Data, "<![CDATA[") {
-			n.Data = html.UnescapeString(n.Data)
+			n.Data = unescapeSVG(n.Data)
 		}
 		for i, a := range n.Attr {
-			n.Attr[i].Val = html.UnescapeString(a.Val)
+			n.Attr[i].Val = unescapeSVG(a.Val)
 		}
 	}
 	last := ""
 	// Unsupported CSS combinators cause the preset to fall back to XML serialization.
 	optimize := !invalidCSSName.MatchString(attr(root, "style"))
 	for n := range root.Descendants() {
-		if n.Data == "style" && n.FirstChild != nil && strings.Contains(n.FirstChild.Data, "/deep/") {
+		if invalidStyleEnd.MatchString(attr(n, "style")) || n.Data == "style" && n.FirstChild != nil && strings.Contains(n.FirstChild.Data, "/deep/") {
 			optimize = false
 		}
 	}
 	for pass := 0; pass < 10; pass++ {
 		if optimize {
 			svgStyles(root)
-			if styleValue(root, "opacity") == "0" {
+			if hidden(root) || styleValue(root, "opacity") == "0" {
 				return "", true
 			}
 			svgClean(root)
@@ -419,6 +458,8 @@ func svg(root *html.Node, depth int) (string, bool) {
 				return
 			}
 			switch n.Data {
+			case "foreignObject":
+				preserve = false
 			case "text", "tspan", "textPath", "title", "a":
 				preserve = true
 			}
@@ -452,6 +493,8 @@ func svg(root *html.Node, depth int) (string, bool) {
 	return last, true
 }
 
+var percentNumber = regexp.MustCompile(`% +([0-9])`)
+var adjacentWord = regexp.MustCompile(`\)([a-zA-Z])`)
 var cssColor = regexp.MustCompile(`(?i)rgba?\([0-9.,% ]+\)|#[a-f0-9]{3,8}\b`)
 var cssDimension = regexp.MustCompile(`^([+-]?[0-9]*\.?[0-9]+)(px|em|ex|rem|pt|cm|mm|in|pc|%)?$`)
 
@@ -519,7 +562,13 @@ func svgDeclaration(key, value string) string {
 		return strings.ReplaceAll(value, " #", "#")
 	}
 	if strings.Contains(value, "(") {
-		return strings.ReplaceAll(value, ") ", ")")
+		value = percentNumber.ReplaceAllString(value, "%$1")
+		if strings.HasPrefix(value, "(") {
+			value = adjacentWord.ReplaceAllString(value, ") $1")
+		} else {
+			value = strings.ReplaceAll(value, ") ", ")")
+		}
+		return value
 	}
 	parts := jswhite.Fields(value)
 	for i, v := range parts {

@@ -1,4 +1,5 @@
 // Adapted from htmlnano 3.3.1 (MIT). See NOTICE.
+
 package htmlnano
 
 import (

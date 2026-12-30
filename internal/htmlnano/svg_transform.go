@@ -1,4 +1,5 @@
 // Adapted from SVGO 4.1.0 _transforms and convertTransform (MIT).
+
 package htmlnano
 
 import (
@@ -23,6 +24,7 @@ func (m matrix) mul(b matrix) matrix {
 	return matrix{m[0]*b[0] + m[2]*b[1], m[1]*b[0] + m[3]*b[1], m[0]*b[2] + m[2]*b[3], m[1]*b[2] + m[3]*b[3], x, y}
 }
 
+var transformNumber = regexp.MustCompile(numberPattern)
 var transforms = regexp.MustCompile(`(translate|rotate|scale|skewX|skewY|matrix)[` + jswhite.Class + `]*\(([^)]*)\)`)
 
 func transform(s string) (matrix, bool) {
@@ -30,14 +32,12 @@ func transform(s string) (matrix, bool) {
 	matches := transforms.FindAllStringSubmatch(s, -1)
 	for _, p := range matches {
 		var a []float64
-		for rest := jswhite.Trim(p[2]); rest != ""; {
-			tok := number.FindString(rest)
+		for _, tok := range transformNumber.FindAllString(p[2], 7) {
 			x, err := strconv.ParseFloat(tok, 64)
 			if err != nil || len(a) >= 6 {
 				return identity, false
 			}
 			a = append(a, x)
-			rest = strings.TrimLeft(rest[len(tok):], " ,\t\n\r")
 		}
 		if len(a) == 0 {
 			return identity, false
@@ -75,20 +75,24 @@ func transform(s string) (matrix, bool) {
 	}
 	return m, len(matches) > 0
 }
-func pathTransform(n *html.Node) matrix {
-	m, ok := transform(attr(n, "transform"))
-	if !ok || has(n, "id") || has(n, "style") {
-		return identity
+func pathTransform(n *html.Node) (matrix, bool) {
+	t := attr(n, "transform")
+	if t == "" || has(n, "id") || has(n, "style") {
+		return identity, true
 	}
 	for _, a := range n.Attr {
 		if svgReference.MatchString(a.Val) {
-			return identity
+			return identity, true
 		}
+	}
+	m, ok := transform(t)
+	if !ok {
+		return identity, false
 	}
 	if m[0] != 1 || m[3] != 1 || m[1] != 0 || m[2] != 0 {
 		if stroke := inherited(n, "stroke"); stroke != "" && stroke != "none" {
 			if math.Abs(m[0]) != math.Abs(m[3]) || math.Abs(m[1]) != math.Abs(m[2]) {
-				return identity
+				return identity, true
 			}
 			if scale := math.Hypot(m[0], m[1]); scale != 1 && attr(n, "vector-effect") != "non-scaling-stroke" {
 				width := inherited(n, "stroke-width")
@@ -97,7 +101,7 @@ func pathTransform(n *html.Node) matrix {
 				}
 				x, err := strconv.ParseFloat(width, 64)
 				if err != nil {
-					return identity
+					return identity, true
 				}
 				put(n, "stroke-width", svgFloat(x*scale))
 				for _, k := range []string{"stroke-dasharray", "stroke-dashoffset"} {
@@ -109,7 +113,7 @@ func pathTransform(n *html.Node) matrix {
 		}
 	}
 	del(n, "transform")
-	return m
+	return m, true
 }
 func rounded(x float64, d int) float64 {
 	p := math.Pow10(d)
@@ -213,7 +217,7 @@ func simplifyTransform(n *html.Node, k string) {
 	if len(matches) == 1 && matches[0][1] != "matrix" {
 		name := matches[0][1]
 		var vals []float64
-		for _, part := range svgSeparator.Split(jswhite.Trim(matches[0][2]), -1) {
+		for _, part := range transformNumber.FindAllString(matches[0][2], 7) {
 			num, err := strconv.ParseFloat(part, 64)
 			if err != nil {
 				return
@@ -239,7 +243,7 @@ func simplifyTransform(n *html.Node, k string) {
 		if match[1] != "matrix" {
 			continue
 		}
-		parts := svgSeparator.Split(jswhite.Trim(match[2]), -1)
+		parts := transformNumber.FindAllString(match[2], 7)
 		if len(parts) < 4 {
 			continue
 		}
