@@ -133,10 +133,10 @@ Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`.
 | Output | Valid, exact / total | Other, exact / total |
 | --- | ---: | ---: |
 | Default | 2,504 / 2,504 | 4,164 / 4,164 |
-| Beautify | 1,927 / 2,395 | 3,490 / 4,273 |
+| Beautify | 2,395 / 2,395 | 4,273 / 4,273 |
 | Minify | 1,520 / 1,520 | 5,144 / 5,144 |
 
-Overall 18,749 of 20,000 matched. The remaining 1,251 differed only in JavaScript formatting (468 valid and 783 other inputs). The reference raised 695 TypeErrors, all matched as error strings. Ordered diagnostics and failure messages matched.
+All 20,000 documents matched, including embedded JavaScript. The reference raised 695 TypeErrors, all matched as error strings. Ordered diagnostics and failure messages matched.
 
 ## Malformed HTML, SVG and mail merge tags
 
