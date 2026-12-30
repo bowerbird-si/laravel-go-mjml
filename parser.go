@@ -4,7 +4,6 @@ package mjml
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/url"
 	"path"
@@ -30,6 +29,7 @@ type Component struct {
 // Node records one parsed element. Order preserves source attribute order.
 type Node struct {
 	includeIssue string
+ comment bool
 	Tag          string     `json:"tagName"`
 	Content      string     `json:"content,omitempty"`
 	File         string     `json:"file,omitempty"`
@@ -134,11 +134,13 @@ func Parse(source string, o Options) (*Node, []Diagnostic, error) {
 		return nil, nil, err
 	}
 	var issues []Diagnostic
-	if o.ValidationLevel != "skip" {
-		issues = o.validate(root, issues)
+	validation:=&ValidationError{Path:o.ActualPath}
+ if o.ValidationLevel != "skip" {
+		issues = o.validate(root, issues,validation)
 	}
 	if o.ValidationLevel == "strict" && len(issues) > 0 {
-		return nil, issues, &ValidationError{issues, o.ActualPath}
+ validation.Issues=issues
+		return nil, issues, validation
 	}
 	return root, issues, nil
 }
@@ -174,27 +176,18 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 	if file != "." && !strings.Contains(src, "<mjml>") {
 		src = "<mjml><mj-body>" + src + "</mj-body></mjml>"
 	}
-	z := html.NewTokenizer(strings.NewReader(src))
 	var stack []*frame
 	var root *Node
 	var css []*Node
 	var literal *frame
 	line, offset := 1, 0
 	var trailingLines int
-	for {
-		kind := z.Next()
-		raw := string(z.Raw())
+	for event := range dom.ScanMJML(src) {
+		kind, raw := event.Kind, event.Raw
 		ln := line - trailingLines
 		trailingLines = 0
 		offset += len(raw)
 		line += strings.Count(raw, "\n")
-		if kind == html.ErrorToken {
-			offset -= len(raw) // Only completed tokenizer events advance the closing index.
-			if z.Err() != io.EOF {
-				return nil, z.Err()
-			}
-			break
-		}
 		var parent *frame
 		if len(stack) > 0 {
 			parent = stack[len(stack)-1]
@@ -202,23 +195,16 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		switch kind {
 		case html.TextToken:
 			if parent != nil && literal == nil {
-				parent.text.WriteString(jswhite.Trim(raw))
+				parent.text.WriteString(jswhite.Trim(event.Data))
 			}
 		case html.CommentToken:
-			// htmlparser2 treats a closing tag with a templated name as
-			// a comment, stripping the closing-tag delimiters.
-			if strings.HasPrefix(raw, "</") && strings.HasSuffix(raw, ">") && len(raw) > 3 {
-				raw = "<!--" + raw[2:len(raw)-1] + "-->"
-			}
-			if literal == nil && parent != nil && !p.DropComments && strings.HasPrefix(raw, "<!--") && len(raw) > 4 {
+			if literal == nil && parent != nil && !p.DropComments {
 				if p.Limits.MaxElements <= 0 {
 					return nil, fmt.Errorf("%w: elements", ErrLimit)
 				}
 				p.Limits.MaxElements--
-				if !strings.HasSuffix(raw, "-->") {
-					raw += "-->"
-				}
-				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", Content: raw, Attributes: Attributes{}, Line: ln, File: file})
+				raw = "<!--" + event.Data + "-->"
+				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", comment:true, Content: raw, Attributes: Attributes{}, Line: ln, File: file})
 			}
 		case html.StartTagToken, html.SelfClosingTagToken:
 			if p.Limits.MaxElements <= 0 {
@@ -228,12 +214,8 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			if depth+len(stack) >= p.Limits.MaxDepth {
 				return nil, fmt.Errorf("%w: nesting", ErrLimit)
 			}
-			name, _ := z.TagName()
-			tag := string(name)
-			if tag == "plaintext" {
-				z.NextIsNotRawText()
-			}
-			single := kind == html.SelfClosingTagToken || void[tag]
+			tag := event.Data
+			single := kind == html.SelfClosingTagToken
 			if literal != nil {
 				if !single {
 					stack = append(stack, &frame{tag: tag})
@@ -248,7 +230,12 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 					parent = stack[len(stack)-1]
 				}
 			}
-			a, order := tagAttributes(raw)
+			a := Attributes{}
+			var order []string
+			for _, attr := range event.Attrs {
+				a[attr.Key] = attr.Val
+				order = append(order, attr.Key)
+			}
 			if tag == "mj-include" {
 				if parent != nil && !p.IgnoreIncludes && (p.Loader != nil || p.Partials != nil) {
 					if err := p.include(a, file, ln, depth+len(stack), root, parent.node, &css); err != nil {
@@ -283,8 +270,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			if i := strings.IndexAny(raw, " \t\n\r\f"); i >= 0 {
 				trailingLines = strings.Count(raw[i+1:], "\n")
 			}
-			name, _ := z.TagName()
-			tag := string(name)
+			tag := event.Data
 			i := len(stack) - 1
 			for i >= 0 && stack[i].tag != tag {
 				i--
@@ -328,58 +314,6 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		h.Children = append(h.Children, css...)
 	}
 	return root, nil
-}
-
-var void = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true, "link": true, "meta": true, "param": true, "source": true, "track": true, "wbr": true}
-
-// Read the original bytes because the HTML tokenizer folds names and decodes entities.
-func attributes(s string) (Attributes, []string) {
-	a := Attributes{}
-	var order []string
-	const space = " \t\r\n\f"
-	s = strings.TrimSuffix(s, "/")
-	for len(s) > 0 {
-		s = strings.TrimLeft(s, space+"/")
-		if s == "" {
-			break
-		}
-		i := strings.IndexAny(s, space+"=")
-		if i < 0 {
-			i = len(s)
-		}
-		if i == 0 {
-			s = s[1:]
-			continue
-		}
-		k := s[:i]
-		s = strings.TrimLeft(s[i:], space)
-		v := ""
-		if strings.HasPrefix(s, "=") {
-			s = strings.TrimLeft(s[1:], space)
-			if len(s) > 0 && (s[0] == '\'' || s[0] == '"') {
-				q := s[0]
-				s = s[1:]
-				i = strings.IndexByte(s, q)
-				if i < 0 {
-					break
-				}
-				v = s[:i]
-				s = s[i+1:]
-			} else {
-				i = strings.IndexAny(s, space)
-				if i < 0 {
-					i = len(s)
-				}
-				v = s[:i]
-				s = s[i:]
-			}
-		}
-		if _, ok := a[k]; !ok {
-			order = append(order, k)
-			a[k] = v
-		}
-	}
-	return a, order
 }
 
 func head(root *Node) *Node {
@@ -478,13 +412,4 @@ func (p *parser) include(a Attributes, file string, line, depth int, root, paren
 		dest.Children = append(dest.Children, h.Children...)
 	}
 	return nil
-}
-
-// The tokenizer can replace bytes in tag names. Locate the attribute list
-// in the original spelling, independently of the normalized name.
-func tagAttributes(raw string) (Attributes, []string) {
-	if i := strings.IndexAny(raw, " \t\r\n\f"); i >= 0 && i < len(raw)-1 {
-		return attributes(raw[i : len(raw)-1])
-	}
-	return Attributes{}, nil
 }

@@ -162,3 +162,18 @@ func TestMissingInclude(t *testing.T) {
 		}
 	}
 }
+
+func TestMJMLTokenizer(t *testing.T) {
+	root, _, err := Parse("<mjml><mj-body><!--><frame><keygen><isindex><noscript><mj-text a/j b=/>Hi</mj-text></noscript><!----!>c", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := root.child("mj-body").Children
+	if len(nodes) != 6 || nodes[0].Content != "<!---->" || nodes[5].Content != "<!----!>c-->" {
+		t.Fatalf("unexpected children: %#v", nodes)
+	}
+	text := nodes[4].child("mj-text")
+	if text == nil || text.Content != "Hi" || !reflect.DeepEqual(text.Attributes, Attributes{"a": "", "j": "", "b": "/"}) {
+		t.Fatalf("nested text: %#v", text)
+	}
+}

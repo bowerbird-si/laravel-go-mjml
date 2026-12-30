@@ -367,3 +367,46 @@ func arrayIndex(key string) uint64 {
 	}
 	return 1 << 32
 }
+
+// ScanMJML emits htmlparser2 9 events with undecoded values, case-sensitive
+// attributes, CDATA text and explicit self-closing tags. Raw spans index the
+// original source so ending components can retain nested markup verbatim.
+func ScanMJML(src string) func(func(Event) bool) {
+	return func(yield func(Event) bool) {
+		s := scanner{Options: Options{Version: 9, KeepAttrs: true, CDATA: true, SelfClosing: true}, input: src}
+		for len(s.input) > 0 || s.pending {
+			before := s.input
+			t := s.next()
+			raw := before[:len(before)-len(s.input)]
+			if t.kind == html.ErrorNode || raw == "<!--" {
+				return
+			}
+			e := Event{Raw: raw, Data: t.data, Attrs: t.attrs}
+			switch t.kind {
+			case html.ElementNode:
+				if t.attrs == nil {
+					e.Kind = html.EndTagToken
+				} else if t.slash || void(t.data) {
+					e.Kind = html.SelfClosingTagToken
+				} else {
+					e.Kind = html.StartTagToken
+				}
+			case html.CommentNode:
+				e.Kind = html.CommentToken
+			case CDATA, html.TextNode:
+				e.Kind = html.TextToken
+			default:
+				e.Kind = html.DoctypeToken
+			}
+			if !yield(e) {
+				return
+			}
+		}
+	}
+}
+
+type Event struct {
+	Kind      html.TokenType
+	Raw, Data string
+	Attrs     []html.Attribute
+}
