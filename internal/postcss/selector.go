@@ -2,7 +2,6 @@
 package postcss
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -31,7 +30,7 @@ func selectorComments(s string) (string, error) {
 				}
 				k := strings.Index(s[j+2:], "*/")
 				if k < 0 {
-					return "", errors.New("Unclosed comment")
+					return "", selectorError("Unclosed comment")
 				}
 				comments = true
 				j += k + 4
@@ -56,23 +55,23 @@ func selectorComments(s string) (string, error) {
 		case '"', '\'':
 			j = stop(s, j, c)
 			if j < 0 {
-				return "", errors.New("Unclosed quote")
+				return "", selectorError("Unclosed quote")
 			}
 		case '[':
 			if attribute {
-				return "", errors.New("Unexpected \"[\" found.")
+				return "", selectorError("Unexpected \"[\" found.")
 			}
 			attribute = true
 		case ']':
 			if !attribute {
-				return "", errors.New("Expected an opening square bracket.")
+				return "", selectorError("Expected an opening square bracket.")
 			}
 			attribute = false
 		case '(':
 			depth++
 		case ')':
 			if depth == 0 {
-				return "", errors.New("Expected an opening parenthesis.")
+				return "", selectorError("Expected an opening parenthesis.")
 			}
 			depth--
 		case ':':
@@ -80,15 +79,15 @@ func selectorComments(s string) (string, error) {
 				j++
 			}
 			if !attribute && (j == len(s) || space(s[j]) || strings.IndexByte("!$&'()*+,/:;<=>[\\]^\"|~", s[j]) >= 0 && s[j] != '\\') {
-				return "", errors.New("Expected a pseudo-class or pseudo-element.")
+				return "", selectorError("Expected a pseudo-class or pseudo-element.")
 			}
 		case ';':
-			return "", errors.New("Expected a backslash preceding the semicolon.")
+			return "", selectorError("Expected a backslash preceding the semicolon.")
 		case '/', '!':
 			if c == '/' && j < len(s) && s[j] == '*' {
 				k := strings.Index(s[j+1:], "*/")
 				if k < 0 {
-					return "", errors.New("Unclosed comment")
+					return "", selectorError("Unclosed comment")
 				}
 				j += k + 3
 				if !strings.HasPrefix(s[i:], "/*!") {
@@ -100,21 +99,26 @@ func selectorComments(s string) (string, error) {
 					j++
 				}
 				if j == i+1 || j == len(s) || s[j] != '/' {
-					return "", fmt.Errorf("Unexpected '%c'. Escaping special characters with \\ may help.", c)
+					return "", selectorError(fmt.Sprintf("Unexpected '%c'. Escaping special characters with \\ may help.", c))
 				}
 				j++
 			} else {
-				return "", fmt.Errorf("Unexpected '%c'. Escaping special characters with \\ may help.", c)
+				return "", selectorError(fmt.Sprintf("Unexpected '%c'. Escaping special characters with \\ may help.", c))
 			}
 		}
 		out.WriteString(s[i:j])
 		i = j
 	}
 	if depth != 0 {
-		return "", errors.New("Expected a closing parenthesis.")
+		return "", selectorError("Expected a closing parenthesis.")
 	}
 	if attribute {
-		return "", errors.New("Expected a closing square bracket.")
+		return "", selectorError("Expected a closing square bracket.")
 	}
 	return uncomment(out.String(), true), nil
 }
+
+// Keep the selector parser's diagnostic spelling and punctuation intact.
+type selectorError string
+
+func (e selectorError) Error() string { return string(e) }

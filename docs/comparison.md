@@ -48,6 +48,19 @@ The Mensch 0.3.4 comparison checks parsed rules, positions, comments and printed
 | Juice CLI, TypeScript, object identity, prebuilt Cheerio objects and utility APIs | MJML calls the string API. |
 | Juice file cases doctype, no_css, two_styles, remote_url and spaces_in_path | MJML does not call juiceFile. The juice-content cases run in memory without resource loading. |
 
+## Stylesheet minification
+
+Run `bash tools/testdata/comparison/postcss/run.sh` to compare PostCSS 8.5.35 and cssnano-preset-lite 4.0.6. The comparison checks the original parse and print round trip, minified CSS and error messages. It matched 261 upstream inputs and 100,000 generated inputs. Of the 100,261 inputs, 31,626 produced CSS and 68,635 produced matching errors. Set `GOLDEN=1` to refresh 58 generated regression cases.
+
+The comparison uses postcss-parser-tests 8.10.0, literal inputs from the PostCSS parser, tokenizer, stringifier and node tests, and tests for the lite preset and its three plugins. The plugins discard comments, normalize whitespace and discard empty nodes. Embedded selector and value parsing run through those plugins.
+
+| Excluded assertions | Reason |
+| --- | --- |
+| Source maps, filenames, code frames and browser builds | MJML passes a CSS string with no source filename. |
+| JavaScript node constructors, custom stringifiers, mutations, proxies and plugin callbacks | The comparison runs the lite transformations on complete stylesheets. |
+| Standalone token objects, AST snapshots and source offsets | The comparison observes printed CSS and error locations. |
+| Other cssnano presets, custom plugin settings and nonliteral test inputs | The comparison uses the MJML lite preset and extractable input strings. |
+
 ## Second HTML vocabulary
 
 Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in beautified and minified output.
@@ -56,9 +69,9 @@ Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`.
 | --- | ---: | ---: |
 | Default | 2,504 / 2,504 | 4,164 / 4,164 |
 | Beautify | 1,373 / 2,395 | 2,714 / 4,273 |
-| Minify | 1,049 / 1,520 | 4,582 / 5,144 |
+| Minify | 1,126 / 1,520 | 4,624 / 5,144 |
 
-Overall 16,386 of 20,000 matched. The remaining 3,614 cases include 3,613 HTML differences and one failure difference. All ordered diagnostics matched.
+Overall 16,505 of 20,000 matched. The remaining 3,495 cases include 3,494 HTML differences and one failure difference. All ordered diagnostics matched.
 
 ## Varied inputs
 

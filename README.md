@@ -8,7 +8,7 @@ Render MJML email layouts and content in Go. Use head attributes, CSS inlining, 
 
 **Status:** alpha. The API may change before 1.0.
 
-The HTML and XML parser matched 300,000 generated fragments. CSS parsing, selector matching and inlining each matched 100,000 generated inputs. With a second vocabulary of HTML and CSS, 16,386 of 20,000 complete documents matched MJML 5.4.1. The [comparison report](docs/comparison.md) separates the test suites and their results.
+The HTML and XML parser matched 300,000 generated fragments. CSS parsing, selector matching and inlining each matched 100,000 generated inputs. With a second vocabulary of HTML and CSS, 16,505 of 20,000 complete documents matched MJML 5.4.1. The [comparison report](docs/comparison.md) separates the test suites and their results.
 
 ## Quick start
 
@@ -54,7 +54,7 @@ The root package is framework-free. Import the [Laravel adapter](docs/mail.md) f
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-36 tests · 3 fuzz targets (counted by `kit readme`)
+37 tests · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
