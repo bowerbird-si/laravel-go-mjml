@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
+type report struct{ Total, Exact, HTML, Diagnostics, Failures int }
+
 func main() {
+	reports := map[string]*report{}
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 1024*1024), 32<<20)
 	count, html, issues, fail, exact := 0, 0, 0, 0, 0
@@ -18,13 +21,26 @@ func main() {
 	enc.SetEscapeHTML(false)
 	for sc.Scan() {
 		var c struct {
-			Source, HTML, Error string
-			Partials            map[string]string
-			Base                string
-			Allowed             []string
-			Errors              []mjml.Diagnostic
-			Options             struct {
-				PrinterSupport                                     bool
+			Source, HTML, Error           string
+			Mode                          string
+			I                             int
+			Focus                         []string
+			Preprocess, Skeleton, Presets bool
+			Valid                         *bool
+			Partials                      map[string]string
+			Base                          string
+			Allowed                       []string
+			Errors                        []mjml.Diagnostic
+			Options                       struct {
+				PrinterSupport bool
+				Fonts          map[string]string
+				ActualPath     string
+				JuiceOptions   struct {
+					mjml.JuiceOptions
+					ApplyWidthAttributes, ApplyHeightAttributes, ApplyAttributesTableElements *bool
+				}
+				JuicePreserveTags map[string]struct{ Start, End string }
+
 				KeepComments                                       *bool
 				ValidationLevel                                    string
 				Minify, Beautify, SanitizeStyles, AllowMixedSyntax bool
@@ -37,6 +53,30 @@ func main() {
 		}
 		o := mjml.Options{Minify: c.Options.Minify, Beautify: c.Options.Beautify, SanitizeStyles: c.Options.SanitizeStyles, AllowMixedSyntax: c.Options.AllowMixedSyntax, TemplateSyntax: c.Options.TemplateSyntax, MinifyOptions: c.Options.MinifyOptions, PrinterSupport: c.Options.PrinterSupport, ValidationLevel: c.Options.ValidationLevel, DropComments: c.Options.KeepComments != nil && !*c.Options.KeepComments, NewID: func() string { return "4444444444444444" }}
 		o.Partials = c.Partials
+		o.ActualPath = c.Options.ActualPath
+		juice := c.Options.JuiceOptions
+		o.JuiceOptions = juice.JuiceOptions
+		o.JuiceOptions.DisableWidthAttributes = juice.ApplyWidthAttributes != nil && !*juice.ApplyWidthAttributes
+		o.JuiceOptions.DisableHeightAttributes = juice.ApplyHeightAttributes != nil && !*juice.ApplyHeightAttributes
+		o.JuiceOptions.DisableTableAttributes = juice.ApplyAttributesTableElements != nil && !*juice.ApplyAttributesTableElements
+		for _, d := range c.Options.JuicePreserveTags {
+			o.JuicePreserveTags = append(o.JuicePreserveTags, mjml.Delimiters{Prefix: d.Start, Suffix: d.End})
+		}
+		if c.Skeleton {
+			o.Skeleton = func(s string) string { return "<main>" + s + "</main>" }
+		}
+		if c.Presets {
+			o.Presets = []map[string]mjml.Component{{"mj-sample": {Ending: true, Parents: []string{"mj-body"}, Render: func(c mjml.Context) (string, error) { return "<span>" + c.Node.Content + "</span>", nil }}}}
+		}
+		if c.Preprocess {
+			o.Preprocessors = []func(string) string{func(s string) string { return strings.Replace(s, "Case ", "Email ", 1) }}
+		}
+		if c.Options.Fonts != nil {
+			o.Fonts = []mjml.Font{}
+			for k, v := range c.Options.Fonts {
+				o.Fonts = append(o.Fonts, mjml.Font{Name: k, URL: v})
+			}
+		}
 		o.FilePath = c.Base
 		o.IncludePath = c.Allowed
 		o.Components = map[string]mjml.Component{"mj-head-component-with-function-style": {Ending: true, HeadStyle: func(bp string) string {
@@ -48,21 +88,38 @@ func main() {
 		if err != nil {
 			msg = err.Error()
 		}
+		group := c.Mode
+		if c.Valid != nil {
+			if *c.Valid {
+				group += "/valid"
+			} else {
+				group += "/invalid"
+			}
+		}
+		if reports[group] == nil {
+			reports[group] = &report{}
+		}
+		stats := reports[group]
+		stats.Total++
 		same := true
 		if msg != c.Error {
 			fail++
+			stats.Failures++
 			same = false
 		}
 		if res.HTML != c.HTML {
 			html++
+			stats.HTML++
 			same = false
 		}
-		if c.Error == "" && !slices.Equal(res.Issues, c.Errors) {
+		if (c.Error == "" || len(c.Errors) > 0) && !slices.Equal(res.Issues, c.Errors) {
 			issues++
+			stats.Diagnostics++
 			same = false
 		}
 		if same {
 			exact++
+			stats.Exact++
 			continue
 		}
 		i := 0
@@ -70,10 +127,19 @@ func main() {
 			i++
 		}
 		snip := func(s string) string { return strings.TrimSpace(s[max(0, i-24):min(len(s), i+65)]) }
+		if c.Mode != "" {
+			enc.Encode([]any{c.I, c.Mode, c.Focus, snip(res.HTML), snip(c.HTML), res.Issues, c.Errors, msg, c.Error})
+			continue
+		}
 		enc.Encode([]any{count - 1, c.Source, snip(res.HTML), snip(c.HTML), res.Issues, c.Errors, msg, c.Error})
 	}
 	if err := sc.Err(); err != nil {
 		panic(err)
+	}
+	if len(reports) > 1 {
+		if err := json.NewEncoder(os.Stderr).Encode(reports); err != nil {
+			panic(err)
+		}
 	}
 	fmt.Fprintln(os.Stderr, count, "documents", exact, "exact", html, "HTML", issues, "diagnostics", fail, "failures")
 	if count != exact || len(os.Args) != 2 || fmt.Sprint(count) != os.Args[1] {
