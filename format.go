@@ -387,7 +387,12 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 		return raw
 	})
 	if block {
-		s = strings.ReplaceAll(s, ";\"", "\"")
+		s = cssContext.ReplaceAllStringFunc(s, func(raw string) string {
+			if strings.HasPrefix(raw, "style=") && strings.HasSuffix(raw, `;"`) {
+				return raw[:len(raw)-2] + `"`
+			}
+			return raw
+		})
 	}
 	re := regexp.MustCompile(prefix + `(\d+)END`)
 	return s, func(v string) string {

@@ -3,10 +3,12 @@ package mjml
 
 // CSS priority and presentation attributes follow Juice 11.1.1 (MIT).
 import (
+	"errors"
 	"github.com/andybalholm/cascadia"
 	"golang.org/x/net/html"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -259,6 +261,14 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
 
 func (r *renderer) rewrite(s string, xml bool) (string, error) {
+	var restore func(string) string
+	if !xml {
+		var err error
+		s, restore, err = protectBlocks(s, r.JuicePreserveTags)
+		if err != nil {
+			return "", err
+		}
+	}
 	rules := r.selectors
 	if !xml {
 		rules = nil
@@ -321,5 +331,58 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			return "", ErrLimit
 		}
 	}
+	if restore != nil {
+		return restore(out.String()), nil
+	}
 	return out.String(), nil
+}
+
+// Keep template expressions opaque while the HTML tokenizer reads attributes.
+func protectBlocks(s string, extra []Delimiters) (string, func(string) string, error) {
+	if len(extra) > 64 {
+		return "", nil, ErrLimit
+	}
+	pairs := append([]Delimiters{{"<%", "%>"}, {"{{", "}}"}}, extra...)
+	var patterns []string
+	for _, d := range pairs {
+		if len(d.Prefix)+len(d.Suffix) > 512 {
+			return "", nil, ErrLimit
+		}
+		if d.Prefix == "" || d.Suffix == "" {
+			return "", nil, errors.New("empty template delimiter")
+		}
+		if strings.Contains(s, d.Prefix) {
+			patterns = append(patterns, regexp.QuoteMeta(d.Prefix)+".*?"+regexp.QuoteMeta(d.Suffix))
+		}
+	}
+	if len(patterns) == 0 {
+		return s, nil, nil
+	}
+	marker := "mjmlblock"
+	for strings.Contains(strings.ToLower(s), marker) {
+		marker += "_"
+		if len(marker) > 64 {
+			return "", nil, ErrLimit
+		}
+	}
+	re, err := regexp.Compile("(?s)" + strings.Join(patterns, "|"))
+	if err != nil {
+		return "", nil, err
+	}
+	var values []string
+	s = re.ReplaceAllStringFunc(s, func(raw string) string {
+		values = append(values, raw)
+		return marker + strconv.Itoa(len(values)-1) + "_"
+	})
+	lookup := regexp.MustCompile(marker + `[0-9]+_(="")?`)
+	return s, func(out string) string {
+		return lookup.ReplaceAllStringFunc(out, func(v string) string {
+			digits, _, _ := strings.Cut(v[len(marker):], "_")
+			i, err := strconv.Atoi(digits)
+			if err != nil || i >= len(values) {
+				return v
+			}
+			return values[i]
+		})
+	}, nil
 }

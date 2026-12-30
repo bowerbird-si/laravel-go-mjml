@@ -39,7 +39,7 @@ func (r *renderer) header(root *Node) {
 	}
 	for _, n := range h.Children {
 		a := n.Attributes
-		if custom := r.Components[n.Tag]; custom.HeadStyle != nil {
+		if custom, _ := r.definition(n.Tag); custom.HeadStyle != nil {
 			r.css = append(r.css, custom.HeadStyle(r.bp))
 		}
 		switch n.Tag {

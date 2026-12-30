@@ -63,6 +63,12 @@ func (l Limits) defaults() Limits {
 // Options configures one call. By default Parse validates softly and ignores includes.
 // Loader receives canonical, slash-separated names relative to the virtual root.
 type Options struct {
+	// FilePath names a directory in the loader namespace. IncludePath lists additional allowed directories.
+	FilePath                                           string
+	IncludePath                                        []string
+	IgnoreIncludes                                     bool
+	Presets                                            []map[string]Component
+	JuicePreserveTags                                  []Delimiters
 	SocialIconOrigin                                   string
 	InlineStyles                                       bool
 	Minify, Beautify, SanitizeStyles, AllowMixedSyntax bool
@@ -86,6 +92,11 @@ type Options struct {
 func (o Options) definition(tag string) (Component, bool) {
 	if c, ok := o.Components[tag]; ok {
 		return c, true
+	}
+	for i := len(o.Presets) - 1; i >= 0; i-- {
+		if c, ok := o.Presets[i][tag]; ok {
+			return c, true
+		}
 	}
 	c, ok := preset[tag]
 	return c, ok
@@ -200,7 +211,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			}
 			a, order := tagAttributes(raw)
 			if tag == "mj-include" {
-				if parent != nil && (p.Loader != nil || p.Partials != nil) {
+				if parent != nil && !p.IgnoreIncludes && (p.Loader != nil || p.Partials != nil) {
 					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
 						return nil, err
 					}
@@ -336,7 +347,21 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 	if name == "" || path.IsAbs(name) || strings.ContainsAny(name, "\\:\x00%") {
 		return fs.ErrInvalid
 	}
-	name = path.Join(path.Dir(file), name)
+	base := path.Dir(file)
+	if file == "." && p.FilePath != "" {
+		base = p.FilePath
+	}
+	name = path.Join(base, name)
+	if p.FilePath != "" && p.FilePath != "." {
+		allowed := func(dir string) bool { return fs.ValidPath(dir) && (dir == "." || strings.HasPrefix(name, dir+"/")) }
+		ok := allowed(p.FilePath)
+		for _, dir := range p.IncludePath {
+			ok = ok || allowed(dir)
+		}
+		if !ok {
+			return fs.ErrInvalid
+		}
+	}
 	if name == "." || !fs.ValidPath(name) {
 		return fs.ErrInvalid
 	}

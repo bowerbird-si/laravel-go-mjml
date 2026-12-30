@@ -136,3 +136,29 @@ func BenchmarkSections(b *testing.B) {
 		})
 	}
 }
+
+func TestPresetsAndRoots(t *testing.T) {
+	src := `<mjml><mj-body><mj-include path="../shared/intro"/></mj-body></mjml>`
+	o := Options{FilePath: "mail", Partials: map[string]string{"shared/intro": "<headline>Intro</headline>"}, Presets: []map[string]Component{{"headline": {Ending: true, Parents: []string{"mj-body"}, Render: func(c Context) (string, error) { return "<h1>" + c.Node.Content + "</h1>", nil }}}}}
+	if _, err := Compile(src, o); !errors.Is(err, os.ErrInvalid) {
+		t.Fatal(err)
+	}
+	o.IncludePath = []string{"shared"}
+	got, err := Compile(src, o)
+	if err != nil || len(got.Issues) > 0 || !strings.Contains(got.HTML, "<h1>Intro</h1>") {
+		t.Fatal(err, got.Issues)
+	}
+	o.IgnoreIncludes = true
+	got, err = Compile(src, o)
+	if err != nil || strings.Contains(got.HTML, "Intro") {
+		t.Fatal(err)
+	}
+}
+
+func TestInlineExpressions(t *testing.T) {
+	src := `<mjml><mj-head><mj-style inline="inline">p { color:red }</mj-style></mj-head><mj-body><mj-raw><p {% if x %} title="{{a > b}}" {% endif %}>x</p></mj-raw></mj-body></mjml>`
+	r, err := Compile(src, Options{JuicePreserveTags: []Delimiters{{"{%", "%}"}}})
+	if err != nil || !strings.Contains(r.HTML, `{% if x %} title="{{a > b}}" {% endif %}`) {
+		t.Fatal(err, r.HTML)
+	}
+}

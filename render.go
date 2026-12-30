@@ -140,7 +140,7 @@ func (e *element) children(width string, wrap func(*element) string) string {
 }
 
 func (e *element) render() string {
-	if c := e.Components[e.Tag]; c.Render != nil {
+	if c, _ := e.definition(e.Tag); c.Render != nil {
 		out, err := c.Render(Context{e.Node, e.a, e.width, e.children(e.width, nil)})
 		if err != nil {
 			e.err = err
