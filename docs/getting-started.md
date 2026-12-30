@@ -10,23 +10,26 @@ go get github.com/bowerbird-si/laravel-go-mjml
 
 Then follow the quick start in the [README](https://github.com/bowerbird-si/laravel-go-mjml#quick-start).
 
-Use Go 1.27 or newer. This example prints the root tag and diagnostic count.
+Use Go 1.27 or newer. This example checks the rendered HTML and prints the diagnostic count.
 
 ```go
 package main
 
 import (
     "fmt"
+    "strings"
 
     "github.com/bowerbird-si/laravel-go-mjml"
 )
 
 func main() {
-    root, issues, err := mjml.Parse("<mjml><mj-body/></mjml>", mjml.Options{})
+    result, err := mjml.Compile(`<mjml><mj-body><mj-section><mj-column>
+        <mj-text>Payment received</mj-text>
+    </mj-column></mj-section></mj-body></mjml>`, mjml.Options{ValidationLevel: "strict"})
     if err != nil {
         panic(err)
     }
-    fmt.Println(root.Tag, len(issues))
+    fmt.Println(strings.Contains(result.HTML, "Payment received"), len(result.Issues))
 }
 ```
 

@@ -1,0 +1,15 @@
+tagline = "Compile MJML email templates in Go"
+lead = "Render responsive HTML, validate a template or prepare a Laravel mailable. The compiler runs in your Go process. It accepts a string or a component tree."
+install = "go get github.com/bowerbird-si/laravel-go-mjml@v0.1.0"
+
+[[feature]]
+title = "Check templates before sending"
+text = "Strict validation returns line numbers, tags and messages. Soft validation collects issues alongside the rendered HTML."
+
+[[feature]]
+title = "Reuse a header or footer"
+text = "Supply named partials from memory or connect a loader. The compiler ignores includes by default."
+
+[[feature]]
+title = "Send transactional mail"
+text = "Build HTML and plain text from EmailTemplate or give the Laravel adapter an existing MJML document."

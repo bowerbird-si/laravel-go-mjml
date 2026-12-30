@@ -4,9 +4,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-mjml/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-mjml/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/docs/index.md) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
-Render MJML email layouts and content in Go. Use head attributes, CSS inlining, minification and formatting. See the [compiler guide](docs/compiler.md) for differences.
+Render MJML email layouts and content in Go. Use head attributes, CSS inlining, minification and formatting. See the [compiler guide](docs/compiler.md) and [comparison with MJML 5.4.1](docs/comparison.md).
 
-**Status:** in development, not released yet.
+**Status:** alpha. The API may change before 1.0.
 
 ## Quick start
 
@@ -19,18 +19,21 @@ package mjml_test
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/bowerbird-si/laravel-go-mjml"
 )
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	root, issues, err := mjml.Parse("<mjml><mj-body/></mjml>", mjml.Options{})
+	result, err := mjml.Compile(`<mjml><mj-body><mj-section><mj-column>
+        <mj-text>Payment received</mj-text>
+    </mj-column></mj-section></mj-body></mjml>`, mjml.Options{ValidationLevel: "strict"})
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(root.Tag, len(issues))
-	// Output: mjml 0
+	fmt.Println(strings.Contains(result.HTML, "Payment received"), len(result.Issues))
+	// Output: true 0
 }
 ```
 
