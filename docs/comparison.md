@@ -2,7 +2,7 @@
 
 The reference is the [official compiler](https://github.com/mjmlio/mjml/tree/v5.4.1). The Go implementation covers the 31 components in its default preset. The results below describe the inputs we ran. Other inputs can expose differences.
 
-## Generated documents
+## Validation corpus
 
 From the repository root, run `bash tools/testdata/comparison/run.sh` with Go, Node.js, npm, Git and GNU sed. It installs the reference in a temporary directory, verifies the source revision, runs the suites and checks the generated documents. It exits unsuccessfully on a difference or an unexpected count. CI runs the Go tests, checked-in reference fixtures and fuzz seeds. The full Node comparison is a separate development check.
 
@@ -16,7 +16,23 @@ Validity here means the reference returned HTML without diagnostics in soft mode
 | Strict | 32,160 | 67,840 | 0 |
 | Skip | 32,160 | 67,840 | 0 |
 
-The [component inventory](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/design/parity.toml) lists opening tag counts, declared attributes, default keys, generated attributes and every declared attribute absent from this generator. Counts include invalid positions. The generator uses 25 of the 31 preset components. It omits mj-breakpoint, mj-html-attributes, mj-font, mj-preview, mj-style and mj-accordion-title. It also omits mj-all, mj-selector, mj-html-attribute and mj-include. The other options in the inventory are outside this generator.
+The [component inventory](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/design/parity.toml) lists opening tag counts, declared attributes, default keys, generated attributes and every declared attribute absent from this generator. Counts include invalid positions. This first generator uses 25 of the 31 preset components. It omits mj-breakpoint, mj-html-attributes, mj-font, mj-preview, mj-style and mj-accordion-title. It also omits mj-all, mj-selector, mj-html-attribute and mj-include. The other options in the inventory are outside this generator.
+
+## Component and formatting corpus
+
+Run `GALLERY=1 bash tools/testdata/comparison/surface.sh` for the second corpus and the local gallery comparison. Omit `GALLERY=1` to skip downloading the gallery. The scripts use an isolated temporary installation. The [coverage table](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/design/surface.md) records each tag, declared attribute and allowed parent-child pair. The script regenerates the table and checks it against the committed copy.
+
+Seed 5412026 selects values from the default preset's attribute types. Each document focuses on one declared attribute. Values include shorthand and full colors, zero, fractions, percentages, negative units, enum choices, empty strings and invalid input. Every fifth pass uses an invalid value or an unknown component. Sources include global, component and named class defaults, conditional comments, international text, entities and template delimiters. Every one of the 394 declared attributes occurs at least 254 times. All 88 parent-child pairs, including the expanded wildcard in mj-attributes, occur at least 394 times.
+
+Each of the 100,394 sources runs through the default output path and both formatters. Validation rotates between soft, strict and skip. Classification uses reference diagnostics or failure before formatting, with a soft pass when validation is skipped. Each row counts the same sources. The three rows do not represent three separate input sets.
+
+| Output | Valid, exact | Invalid, exact | Differences |
+| --- | ---: | ---: | ---: |
+| Default | 80,279 | 20,115 | 0 |
+| Beautified | 80,279 | 20,115 | 0 |
+| Minified | 80,279 | 20,115 | 0 |
+
+Inline and head styles include media queries, nested conditionals, attribute selectors, pseudo-classes, multiple matching declarations, vendor prefixes, shorthand and invalid CSS. For example, an unclosed bold tag in a text block can gain a closing tag during minification. The comparison uses the reference result in each mode, including failures. The Go tests retain 30 reference outputs or errors from ten of these sources. The development script `golden.cjs` reads the reference stream and writes these cases.
 
 ## Separate comparisons
 
@@ -27,13 +43,17 @@ The [component inventory](https://github.com/bowerbird-si/laravel-go-mjml/blob/m
 | Examples | 49/49 | 41 complete MJML blocks from the upstream Markdown and the eight parser sources at default settings |
 | Attributes | 851/851 | Each preset component's declared attributes and css-class, with samples by type and enum |
 | Combined options | 16/16 | Custom head, inheritance, image, table styles, HTML attributes, comments and formatting |
+| Settings | 69/69 | 23 settings and combinations in three output modes, including presets, preprocessors, inline CSS, custom fonts, delimiter pairs and a skeleton |
+| Real templates | 87/87 | 29 templates in all three output modes |
 
-The comparison runs 100 of the 111 upstream tests in the compiler and parser packages. It excludes 11 tests that start the Node CLI, comprising six include flag tests, one multiple-root test and four watcher tests. Go CLI tests run separately. The compiler tests run through a recorder that adapts fixture files to a virtual namespace and supplies a Go equivalent of the custom head component. Parser assertions run in JavaScript. The Go comparison checks compilation after the upstream preprocessor expands its template. It does not compare the internal parser objects. The separate email template gallery had no verified redistribution licence and was excluded.
+The comparison runs 107 of the 111 upstream tests in the compiler and parser packages. Seven CLI tests run first against Node and then against the Go binary with the same arguments and assertions. Four tests of watch mode are excluded. The compiler tests run through a recorder that adapts fixture files to a virtual namespace and supplies a Go equivalent of the custom head component. Parser assertions run in JavaScript. The Go comparison checks compilation after the upstream preprocessor expands its template. It does not compare the internal parser objects.
+
+The real templates come from [mjml-app](https://github.com/mjmlio/mjml-app/tree/815823cbd13aae72b0e9aa70d710ff03f56711c9) (three) and [gulp-mjml](https://github.com/mjmlio/gulp-mjml/tree/44ec51b1537087b87f2421a371c2d1e511fd0712) (one), both MIT licensed. The remaining 25 come from the [email template gallery](https://github.com/mjmlio/email-templates/tree/a7230b13086c1746524839768fe0bc15a897d960). We could not verify a redistribution licence for those templates. They are compared locally and are absent from this repository.
 
 ## Compatibility boundaries
 
-- Go uses explicit options, per-call component registries and callbacks. It skips discovery and execution of .mjmlconfig, JavaScript plugins and skeleton files. A Go skeleton receives the rendered body. Tree output omits Node filesystem metadata. Supply attribute order for trees decoded from JSON.
-- Include roots use virtual names. A loader or partial map enables includes. Missing files and loader failures return Go errors instead of a generated file error comment. Denied paths produce the reference comment unless the caller requests an error. Cycles report a virtual path. The Go compiler also enforces resource limits.
-- CSS uses Cascadia and a Go implementation of the Juice cascade. Template delimiters are literal. JavaScript regular expressions and plugins are outside this API. CSS parsing handles declaration blocks. Nested at-rules, selectors outside Cascadia, quoted semicolons and malformed HTML can differ. The standalone Go mail inliner rejected both comparison samples with external font stylesheets.
-- MJML delegates minification to htmlnano with cssnano and indentation to js-beautify. Go implements the default transformations and the switches in MinifyOptions. The legacy minifyCSS spelling and minifyCss map to MinifyCSS. Arbitrary plugin settings, JavaScript minification and custom CSS presets have no Go equivalent. Whitespace, unusual HTML and CSS values outside the fixtures can differ.
+- Go loads no JavaScript. For example, a .mjmlconfig that requires a component package needs an explicit Go registration. Use `Options.Components` or `Options.Presets` and pass configuration values to `Options`. A Go skeleton takes the rendered body. It cannot evaluate a Node module path.
+- File metadata uses a virtual namespace so a template cannot authorize a directory. For example, a missing footer under `FilePath: "mail"` names `/mail/footer.mjml` in the diagnostic. A filesystem-based compiler reports its absolute host path. An application loader can also return its own error. The Go compiler stops at resource limits. A 5 MiB source exceeds its default 4 MiB limit.
+- For CSS, use literal template delimiters such as `{%` and `%}`. JavaScript regular expressions in Juice plugins have no corresponding runtime in this package. The standalone Go mail inliner rejected both comparison samples with external font stylesheets. This compiler implements the inlining step directly.
+- MJML delegates minification to htmlnano with cssnano and indentation to js-beautify. Go implements their MJML defaults and the switches in MinifyOptions. The legacy minifyCSS spelling and minifyCss map to MinifyCSS. A custom JavaScript plugin such as a function supplied in a cssnano preset must run outside the compiler.
 - The CLI accepts one file or stdin. Use an external watcher for rebuilds and a shell loop for batches. The Rust package uses a different compiler. Output and validation can differ between languages.
