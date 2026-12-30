@@ -6,9 +6,11 @@ import "strings"
 func (p *jsPrinter) startOfObjectProperty() bool {
 	return p.f.parent.mode == "ObjectLiteral" && p.f.mode == "Statement" && (p.f.last.text == ":" && p.f.ternaryDepth == 0 || reservedArray(p.f.last, []string{"get", "set"}))
 }
+
+// Statements receive a temporary indentation level. The printer removes
+// it on exit if no line break was needed.
 func (p *jsPrinter) startOfStatement(t *jsToken) bool {
-	start := false
-	start = start || reservedArray(p.f.last, []string{"var", "let", "const"}) && t.kind == "WORD"
+	start := reservedArray(p.f.last, []string{"var", "let", "const"}) && t.kind == "WORD"
 	start = start || reservedWord(p.f.last, "do")
 	start = start || !(p.f.parent.mode == "ObjectLiteral" && p.f.mode == "Statement") && reservedArray(p.f.last, newlineRestrictedTokens) && t.newlines == 0
 	start = start || reservedWord(p.f.last, "else") && !(reservedWord(t, "if") && len(t.notes) == 0)
@@ -26,6 +28,7 @@ func (p *jsPrinter) startOfStatement(t *jsToken) bool {
 	}
 	return false
 }
+
 func (p *jsPrinter) handleStartExpr(t *jsToken) {
 	if !p.startOfStatement(t) {
 		p.comments(t)
@@ -86,6 +89,7 @@ func (p *jsPrinter) handleStartExpr(t *jsToken) {
 	p.setMode(nextMode)
 	p.indent()
 }
+
 func (p *jsPrinter) handleEndExpr(t *jsToken) {
 	for p.f.mode == "Statement" {
 		p.restoreMode()
@@ -104,6 +108,9 @@ func (p *jsPrinter) handleEndExpr(t *jsToken) {
 		p.f.doWhile = false
 	}
 }
+
+// A brace can open a statement block or an object literal. Look ahead for
+// keys, accessors and spreads before choosing the indentation rules.
 func (p *jsPrinter) handleStartBlock(t *jsToken) {
 	p.comments(t)
 	nextToken := p.peek()
@@ -127,21 +134,14 @@ func (p *jsPrinter) handleStartBlock(t *jsToken) {
 		p.setMode("BlockStatement")
 	}
 
-	if reservedArray(p.f.last.prev, []string{"class", "extends"}) {
-		p.f.classStartBlock = true
-	}
 	emptyBraces := len(nextToken.notes) == 0 && nextToken.text == "}"
-	if isArray(p.prev.mode) && (p.f.last.kind == "START_EXPR" || p.f.last.kind == "COMMA") {
-		if p.f.last.kind == "COMMA" {
-			p.output.space = true
-		}
-		if p.f.last.kind == "COMMA" || p.f.last.kind == "START_EXPR" && p.f.inlineFrame {
-			p.prev.multilineFrame = p.prev.multilineFrame || p.f.multilineFrame
-			p.f.multilineFrame = false
-		}
+	if isArray(p.prev.mode) && p.f.last.kind == "COMMA" {
+		p.output.space = true
+		p.prev.multilineFrame = p.prev.multilineFrame || p.f.multilineFrame
+		p.f.multilineFrame = false
 	}
 	if p.f.last.kind != "OPERATOR" && p.f.last.kind != "START_EXPR" {
-		if inArray(p.f.last.kind, []string{"START_BLOCK", "SEMICOLON"}) && !p.f.inlineFrame {
+		if inArray(p.f.last.kind, []string{"START_BLOCK", "SEMICOLON"}) {
 			p.nl()
 		} else {
 			p.output.space = true
@@ -153,21 +153,21 @@ func (p *jsPrinter) handleStartBlock(t *jsToken) {
 		p.nl()
 	}
 }
+
 func (p *jsPrinter) handleEndBlock(t *jsToken) {
 	p.comments(t)
 	for p.f.mode == "Statement" {
 		p.restoreMode()
 	}
 	emptyBraces := p.f.last.kind == "START_BLOCK"
-	if p.f.inlineFrame && !emptyBraces {
-		p.output.space = true
-	} else if !emptyBraces {
+	if !emptyBraces {
 		p.nl()
 	}
 
 	p.restoreMode()
 	p.write(t)
 }
+
 func (p *jsPrinter) handleWord(t *jsToken) {
 	if t.kind == "RESERVED" {
 		if inArray(t.text, []string{"set", "get"}) && p.f.mode != "ObjectLiteral" {
@@ -258,9 +258,7 @@ func (p *jsPrinter) handleWord(t *jsToken) {
 	}
 	prefix := "NONE"
 	if p.f.last.kind == "END_BLOCK" {
-		if p.prev.inlineFrame {
-			prefix = "SPACE"
-		} else if !reservedArray(t, []string{"else", "catch", "finally", "from"}) {
+		if !reservedArray(t, []string{"else", "catch", "finally", "from"}) {
 			prefix = "NEWLINE"
 		} else {
 			prefix = "SPACE"
@@ -276,25 +274,21 @@ func (p *jsPrinter) handleWord(t *jsToken) {
 	} else if p.f.last.kind == "RESERVED" || p.f.last.kind == "WORD" || p.f.last.text == "*" && (inArray(p.prior, []string{"function", "yield"}) || p.f.mode == "ObjectLiteral" && inArray(p.prior, []string{"{", ","})) {
 		prefix = "SPACE"
 	} else if p.f.last.kind == "START_BLOCK" {
-		if p.f.inlineFrame {
-			prefix = "SPACE"
-		} else {
-			prefix = "NEWLINE"
-		}
+		prefix = "NEWLINE"
 	} else if p.f.last.kind == "END_EXPR" {
 		p.output.space = true
 		prefix = "NEWLINE"
 	}
 
 	if reservedArray(t, lineStarters) && p.f.last.text != ")" {
-		if p.f.inlineFrame || p.f.last.text == "else" || p.f.last.text == "export" {
+		if p.f.last.text == "else" || p.f.last.text == "export" {
 			prefix = "SPACE"
 		} else {
 			prefix = "NEWLINE"
 		}
 	}
 	if reservedArray(t, []string{"else", "catch", "finally"}) {
-		if !(p.f.last.kind == "END_BLOCK" && p.prev.mode == "BlockStatement") && !p.f.inlineFrame {
+		if !(p.f.last.kind == "END_BLOCK" && p.prev.mode == "BlockStatement") {
 			p.nl()
 		} else {
 			p.trim()
@@ -344,6 +338,7 @@ func (p *jsPrinter) handleWord(t *jsToken) {
 
 	}
 }
+
 func (p *jsPrinter) handleSemicolon(t *jsToken) {
 	if p.startOfStatement(t) {
 		p.output.space = false
@@ -359,13 +354,14 @@ func (p *jsPrinter) handleSemicolon(t *jsToken) {
 	}
 	p.write(t)
 }
+
 func (p *jsPrinter) handleString(t *jsToken) {
 	if !(strings.HasPrefix(t.text, "`") && t.newlines == 0 && t.ws == "" && (t.prev.text == ")" || p.f.last.kind == "WORD")) {
 		if p.startOfStatement(t) {
 			p.output.space = true
 		} else {
 			p.comments(t)
-			if p.f.last.kind == "RESERVED" || p.f.last.kind == "WORD" || p.f.inlineFrame {
+			if p.f.last.kind == "RESERVED" || p.f.last.kind == "WORD" {
 				p.output.space = true
 			} else if !(p.f.last.kind == "COMMA" || p.f.last.kind == "START_EXPR" || p.f.last.kind == "EQUALS" || p.f.last.kind == "OPERATOR") {
 				if strings.HasPrefix(t.text, "`") && p.f.last.kind == "END_EXPR" && (t.prev.text == "]" || t.prev.text == ")") && t.newlines == 0 {
@@ -379,6 +375,7 @@ func (p *jsPrinter) handleString(t *jsToken) {
 	}
 	p.write(t)
 }
+
 func (p *jsPrinter) handleEquals(t *jsToken) {
 	if !p.startOfStatement(t) {
 		p.comments(t)
@@ -390,6 +387,7 @@ func (p *jsPrinter) handleEquals(t *jsToken) {
 	p.write(t)
 	p.output.space = true
 }
+
 func (p *jsPrinter) handleComma(t *jsToken) {
 	p.comments(t, true)
 	p.write(t)
@@ -406,12 +404,11 @@ func (p *jsPrinter) handleComma(t *jsToken) {
 		if p.f.mode == "Statement" {
 			p.restoreMode()
 		}
-		if !p.f.inlineFrame {
-			p.nl()
-		}
+		p.nl()
 	}
 
 }
+
 func (p *jsPrinter) handleOperator(t *jsToken) {
 	isGeneratorAsterisk := t.text == "*" && (reservedArray(p.f.last, []string{"function", "yield"}) || inArray(p.f.last.kind, []string{"START_BLOCK", "COMMA", "END_BLOCK", "SEMICOLON"}))
 	isUnary := inArray(t.text, []string{"-", "+"}) && (inArray(p.f.last.kind, []string{"START_BLOCK", "START_EXPR", "EQUALS", "OPERATOR"}) || inArray(p.f.last.text, lineStarters) || p.f.last.text == ",")
@@ -451,10 +448,10 @@ func (p *jsPrinter) handleOperator(t *jsToken) {
 		if p.f.ternaryDepth == 0 {
 			spaceBefore = false
 		} else {
-			p.f.ternaryDepth -= 1
+			p.f.ternaryDepth--
 		}
 	} else if t.text == "?" {
-		p.f.ternaryDepth += 1
+		p.f.ternaryDepth++
 	}
 
 	if isGeneratorAsterisk {
@@ -488,7 +485,7 @@ func (p *jsPrinter) handleOperator(t *jsToken) {
 			}
 		}
 
-		if (p.f.mode == "BlockStatement" && !p.f.inlineFrame || p.f.mode == "Statement") && (p.f.last.text == "{" || p.f.last.text == ";") {
+		if (p.f.mode == "BlockStatement" || p.f.mode == "Statement") && (p.f.last.text == "{" || p.f.last.text == ";") {
 			p.nl()
 		}
 	}
@@ -497,6 +494,7 @@ func (p *jsPrinter) handleOperator(t *jsToken) {
 	p.write(t)
 	p.output.space = spaceAfter
 }
+
 func (p *jsPrinter) handleComment(t *jsToken, preserveStatementFlags bool) {
 	if t.newlines != 0 {
 		p.nl(false, preserveStatementFlags)
@@ -507,6 +505,7 @@ func (p *jsPrinter) handleComment(t *jsToken, preserveStatementFlags bool) {
 	p.write(t)
 	p.nl(false, preserveStatementFlags)
 }
+
 func (p *jsPrinter) handleDot(t *jsToken) {
 	if !p.startOfStatement(t) {
 		p.comments(t, true)

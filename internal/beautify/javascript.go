@@ -7,15 +7,16 @@ import (
 	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
+// Each nested expression, statement or block has its own printer state.
 type jsFrame struct {
 	parent                                       *jsFrame
 	mode, lastWord                               string
 	last                                         *jsToken
 	level, lineIndentLevel, start                int
-	ternaryDepth, alignment                      int
+	ternaryDepth                                 int
 	declarationStatement, declarationAssignment  bool
-	multilineFrame, inlineFrame                  bool
-	ifBlock, elseBlock, classStartBlock          bool
+	multilineFrame                               bool
+	ifBlock, elseBlock                           bool
 	doBlock, doWhile, importBlock                bool
 	inCaseStatement, inCase, caseBody, caseBlock bool
 }
@@ -34,6 +35,7 @@ var newlineRestrictedTokens = jswhite.Fields("async break continue return throw 
 func isExpression(m string) bool {
 	return m == "Expression" || m == "ForInitializer" || m == "Conditional"
 }
+
 func isArray(m string) bool { return m == "ArrayLiteral" }
 func (p *jsPrinter) peek(off ...int) *jsToken {
 	i := p.index + 1
@@ -45,6 +47,7 @@ func (p *jsPrinter) peek(off ...int) *jsToken {
 	}
 	return p.tokens[i]
 }
+
 func (p *jsPrinter) setMode(mode string) {
 	p.prev = p.f
 	level := p.f.level
@@ -53,6 +56,7 @@ func (p *jsPrinter) setMode(mode string) {
 	}
 	p.f = &jsFrame{parent: p.f, mode: mode, last: p.f.last, lastWord: p.f.lastWord, level: level, lineIndentLevel: p.f.lineIndentLevel, start: len(p.lines)}
 }
+
 func (p *jsPrinter) restoreMode() {
 	if p.f.parent.parent == nil {
 		return
@@ -66,12 +70,14 @@ func (p *jsPrinter) restoreMode() {
 		}
 	}
 }
+
 func (p *jsPrinter) indent() { p.f.level++ }
 func (p *jsPrinter) deindent() {
 	if p.f.level > p.f.parent.level {
 		p.f.level--
 	}
 }
+
 func (p *jsPrinter) nl(opts ...bool) {
 	if p.raw {
 		return
@@ -90,11 +96,13 @@ func (p *jsPrinter) nl(opts ...bool) {
 		p.f.multilineFrame = true
 	}
 }
+
 func (p *jsPrinter) wrap(force bool) {
 	if force && !p.empty() {
 		p.nl(false, true)
 	}
 }
+
 func (p *jsPrinter) write(t *jsToken) {
 	if p.raw {
 		for i := 0; i < t.newlines; i++ {
@@ -109,6 +117,7 @@ func (p *jsPrinter) write(t *jsToken) {
 	}
 	p.token(t.text, p.f.level)
 }
+
 func (p *jsPrinter) comments(t *jsToken, opts ...bool) {
 	preserve := len(opts) > 0 && opts[0]
 	for _, c := range t.notes {
@@ -125,6 +134,7 @@ func (p *jsPrinter) comments(t *jsToken, opts ...bool) {
 		}
 	}
 }
+
 func (p *jsPrinter) blockComment(t *jsToken, preserve bool) {
 	directive := jsDirective.FindString(t.text)
 	if p.raw {
@@ -217,6 +227,7 @@ func JavaScript(src string, limit int) (string, error) {
 	}
 	return o.result()
 }
+
 func removeRedundantIndentation(o *output, f *jsFrame) {
 	if f.multilineFrame || f.mode == "ForInitializer" || f.mode == "Conditional" {
 		return

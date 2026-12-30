@@ -36,9 +36,11 @@ func reservedWord(t *jsToken, s string) bool { return t != nil && t.kind == "RES
 func reservedArray(t *jsToken, a []string) bool {
 	return t != nil && t.kind == "RESERVED" && inArray(t.text, a)
 }
+
 func jsRegexAllowed(t *jsToken) bool {
 	return reservedArray(t, []string{"return", "case", "throw", "else", "do", "typeof", "yield"}) || t.text == ")" && t.opened != nil && reservedArray(t.opened.prev, []string{"if", "while", "for"}) || inArray(t.kind, []string{"START_EXPR", "START_BLOCK", "START", "END_BLOCK", "OPERATOR", "EQUALS", "EOF", "SEMICOLON", "COMMA"})
 }
+
 func jsQuoted(s string) int {
 	delim := s[0]
 	for i := 1; i < len(s); i++ {
@@ -56,6 +58,9 @@ func jsQuoted(s string) int {
 	}
 	return len(s)
 }
+
+// Odd levels read template text, even levels read interpolated expressions.
+// Use a depth counter so nested template literals need no recursive calls.
 func jsTemplate(s string) int {
 	level := 1
 	for i := 1; i < len(s); i++ {
@@ -84,6 +89,7 @@ func jsTemplate(s string) int {
 	}
 	return len(s)
 }
+
 func jsRegexp(s string) int {
 	class := false
 	for i := 1; i < len(s); i++ {
@@ -106,6 +112,7 @@ func jsRegexp(s string) int {
 	}
 	return len(s)
 }
+
 func jsNext(s string, prev *jsToken, htmlComment *bool) (string, int) {
 	if s == "" {
 		return "EOF", 0
@@ -190,6 +197,7 @@ func jsNext(s string, prev *jsToken, htmlComment *bool) (string, int) {
 	_, size := utf8.DecodeRuneInString(s)
 	return "UNKNOWN", size
 }
+
 func jsTokens(s string) []*jsToken {
 	var tokens, stack, notes []*jsToken
 	prev := &jsToken{kind: "START"}
