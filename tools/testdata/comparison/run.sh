@@ -23,7 +23,7 @@ node examples.cjs | ./check 49
 node attributes.cjs | ./check 851
 node options.cjs | ./check 16
 node coverage.cjs > components.toml
-diff -u <(sed -n '/^# Component inventory/,$p' "$root/parity.toml" | tail -n +2) components.toml
+diff -u <(sed -n '/^# Component inventory/,$p' "$root/design/parity.toml" | tail -n +2) components.toml
 node all.cjs | ./all
 if [[ ${BENCH:-0} == 1 ]]; then
   (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")

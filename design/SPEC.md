@@ -21,3 +21,5 @@ Call `result, err := mjml.Compile(source, mjml.Options{})`. Read `result.HTML`, 
 ## Transactional mail and CLI
 
 EmailTemplate.Render returns HTML and text together. The Laravel service compiles in FromTemplate or FromMJML. Its Mailable.Build only returns prepared fields because Laravel's Build signature cannot return an error. Application services hold read-only options. The CLI uses the same compiler and reads includes only from an explicit root.
+
+See [parity.toml](parity.toml) for the MJML component and option inventory and [measurements](measurements.md) for the benchmark protocol.

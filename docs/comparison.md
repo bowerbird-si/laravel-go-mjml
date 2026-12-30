@@ -16,7 +16,7 @@ Validity here means the reference returned HTML without diagnostics in soft mode
 | Strict | 32,160 | 67,840 | 0 |
 | Skip | 32,160 | 67,840 | 0 |
 
-The [component inventory](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/parity.toml) lists opening tag counts, declared attributes, default keys, generated attributes and every declared attribute absent from this generator. Counts include invalid positions. The generator uses 25 of the 31 preset components. It omits mj-breakpoint, mj-html-attributes, mj-font, mj-preview, mj-style and mj-accordion-title. It also omits mj-all, mj-selector, mj-html-attribute and mj-include. The other options in the inventory are outside this generator.
+The [component inventory](https://github.com/bowerbird-si/laravel-go-mjml/blob/main/design/parity.toml) lists opening tag counts, declared attributes, default keys, generated attributes and every declared attribute absent from this generator. Counts include invalid positions. The generator uses 25 of the 31 preset components. It omits mj-breakpoint, mj-html-attributes, mj-font, mj-preview, mj-style and mj-accordion-title. It also omits mj-all, mj-selector, mj-html-attribute and mj-include. The other options in the inventory are outside this generator.
 
 ## Separate comparisons
 
