@@ -268,7 +268,10 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			// htmlparser2 emits the close event at the first delimiter
 			// after the name. The next event begins just past it.
 			end := offset
-			if i := strings.IndexAny(raw, " \t\n\r\f"); i >= 0 {
+			const delimiters = " \t\n\r\f"
+			name := strings.TrimLeft(raw[2:], delimiters)
+			if pos := strings.IndexAny(name, delimiters); pos >= 0 {
+				i := len(raw) - len(name) + pos
 				end -= len(raw) - i
 				trailingLines = strings.Count(raw[i+1:], "\n")
 			}

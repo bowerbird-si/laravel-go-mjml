@@ -39,7 +39,7 @@ func selectorComments(s string) (string, error) {
 			if comments && !strings.Contains(raw, "/*!") {
 				if j == len(s) || strings.IndexByte(",)>+~|", s[j]) >= 0 {
 					raw = ""
-				} else if c == ' ' || s[j-1] == ' ' {
+				} else if c == ' ' || s[j-1] == ' ' || i > 0 && s[i-1] == ',' {
 					raw = " "
 				}
 			}

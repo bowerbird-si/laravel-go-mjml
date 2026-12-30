@@ -177,3 +177,13 @@ func TestMJMLTokenizer(t *testing.T) {
 		t.Fatalf("nested text: %#v", text)
 	}
 }
+
+func TestClosingTagLine(t *testing.T) {
+	root, _, err := Parse("<mjml><mj-head></\r\nmj-head><mj-body/></mjml>", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := root.child("mj-body"); body == nil || body.Line != 2 {
+		t.Fatalf("body after multiline close: %#v", body)
+	}
+}

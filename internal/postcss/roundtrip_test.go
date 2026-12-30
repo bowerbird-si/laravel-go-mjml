@@ -41,3 +41,10 @@ func TestLite(t *testing.T) {
 		t.Fatal("empty fixture file")
 	}
 }
+
+func TestSelectorListComment(t *testing.T) {
+	got, err := Minify("ul,\n\n/* next selector */\n\nli { display: none; }", LiteOptions{})
+	if err != nil || got != "ul, li{display:none}" {
+		t.Fatalf("selector list: %q, %v", got, err)
+	}
+}
