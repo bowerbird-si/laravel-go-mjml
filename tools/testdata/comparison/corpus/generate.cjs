@@ -3,7 +3,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { once } = require('node:events')
-const compile = require('mjml')
+const shard = process.argv[4]
+const compile = shard === undefined ? require('mjml') : require('../bounded.cjs')
+const damage = require('./damage.cjs')
 const beautify = require('js-beautify')
 const tags = require('mjml-preset-core').components.map((c) => c.getTagName())
 const root = path.resolve(process.argv[2])
@@ -86,7 +88,14 @@ function document(tag, attr, content) {
 async function run() {
   let i = 0
   console.error(fixtures.length, 'inputs', tags.length, 'components')
-  for (const [index, [kind, value]] of fixtures.entries()) {
+  const damaged = shard !== undefined
+  const start = damaged ? Number(shard) * 10000 : 0
+  for (
+    let index = start;
+    index < (damaged ? start + 10000 : fixtures.length);
+    index++
+  ) {
+    const [kind, value] = fixtures[index % fixtures.length]
     const tag = tags[index % tags.length]
     const body =
       kind === 'javascript'
@@ -95,13 +104,20 @@ async function run() {
           ? '<style>' + value + '</style>'
           : value
     const attr = ' css-class="' + value.replaceAll('"', '&quot;') + '"'
-    for (const [where, source] of [
+    for (const [where, original] of [
       ['content', document(tag, '', body)],
       ['attribute', document(tag, attr, '')],
     ]) {
-      for (const mode of ['default', 'beautify', 'minify']) {
+      if (damaged && where !== (index % 2 ? 'content' : 'attribute')) continue
+      const source = damaged ? damage(original, index) : original
+      const modes = ['default', 'beautify', 'minify']
+      for (const mode of damaged ? [modes[index % 3]] : modes) {
         calls = 0
         const options = { actualPath: '/m.mjml', [mode]: true }
+        if (damaged)
+          options.validationLevel = ['soft', 'strict', 'skip'][
+            Math.floor(index / 3) % 3
+          ]
         let x
         try {
           const { html, errors } = await compile(source, { ...options })
@@ -117,7 +133,7 @@ async function run() {
         const out = {
           source,
           options,
-          i: i++,
+          i: damaged ? index : i++,
           mode,
           focus: [kind, tag, where],
           valid: !x.error && !x.errors?.length,

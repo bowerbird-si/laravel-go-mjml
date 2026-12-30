@@ -27,6 +27,7 @@ node options.cjs | ./check 16
 node interactions.cjs | ./check 75
 node pairs.cjs | ./check 2883
 node edges.cjs | ./check 324
+node tokenizer.cjs | ./check 603
 node endings.cjs | ./check 621
 node svgo/documents.cjs | ./check 88
 node dispatch.cjs "$root/internal/htmlnano/svgo.json" | ./check 6017
@@ -69,5 +70,15 @@ if [[ ${MAIL_VOCABULARY:-0} == 1 ]]; then
     for i in 0 1 2 3; do
       node mail.cjs "$((base + i * 1000003))" 5000 "$variant"
     done | ./check 20000
+  done
+fi
+if [[ ${MIXED_TAGS:-0} == 1 ]]; then
+  for variant in full simple damage; do
+    pids=()
+    for shard in 0 1 2 3; do
+      (node mixed-tags.cjs "$((651022013+shard*1000003))" 5000 "$variant" | ./check 5000) &
+      pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "$pid"; done
   done
 fi
