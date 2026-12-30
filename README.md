@@ -8,7 +8,7 @@ Render MJML email layouts and content in Go. Use head attributes, CSS inlining, 
 
 **Status:** alpha. The API may change before 1.0.
 
-The HTML and XML parser matched 300,000 generated fragments. CSS parsing, selector matching, inlining and HTML minification each matched 100,000 generated inputs. With a second vocabulary of HTML and CSS, 17,420 of 20,000 complete documents matched MJML 5.4.1. The [comparison report](docs/comparison.md) separates the test suites and their results.
+The HTML and XML parser matched 300,000 generated fragments. CSS parsing, selector matching, inlining and HTML minification each matched 100,000 generated inputs. The first set of 20,000 varied documents matched MJML 5.4.1. With a second HTML and CSS vocabulary, 18,749 of 20,000 matched exactly. Go leaves JavaScript inside scripts unformatted, which accounts for the other 1,251 differences. A third set using semantic HTML matched all 20,000 documents. The [comparison report](docs/comparison.md) separates the test suites and their results.
 
 ## Quick start
 

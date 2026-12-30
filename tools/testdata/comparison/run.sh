@@ -31,11 +31,16 @@ node all.cjs | ./all
 # Combine seeds so a difference in the first batch does not hide later batches.
 for seed in 7 100007 200007 300007; do
   node varied.cjs "$seed" 5000
-done | ./check 20000
+done | node beautify/scripts.cjs | ./check 20000
 node varied.cjs 8978791 2000 | ./check 2000
 if [[ ${VARIED_HTML:-0} == 1 ]]; then
   for seed in 777000111 778000114 779000117 780000120; do
     node varied-html.cjs "$seed" 5000
+  done | node beautify/scripts.cjs | ./check 20000
+fi
+if [[ ${SEMANTIC:-0} == 1 ]]; then
+  for seed in 903017 913019 923021 933023; do
+    node semantic.cjs "$seed" 5000
   done | ./check 20000
 fi
 if [[ ${BENCH:-0} == 1 ]]; then

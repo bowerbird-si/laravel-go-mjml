@@ -74,17 +74,42 @@ The generator extracts string inputs from the 13 enabled module suites. It runs 
 | Other presets, custom processors, per-plugin settings and JavaScript object assertions | The same input strings run through the MJML configuration. |
 | Separate optimizer suites for SVGO, CSSO and their plugins | The counts cover HTML inputs from htmlnano, including its SVG integration tests. |
 
+## HTML and CSS formatting
+
+Run `bash tools/testdata/comparison/beautify/run.sh` to compare against js-beautify 2.0.3. The generator collects distinct input strings from the HTML and CSS test suites at commit `20ff725dbe9fe28fbf779c3ef38efdd827cea995` (MIT). It passes each string through both formatters with the settings used by MJML. Set `GOLDEN=1` to refresh the smaller set of generated examples used by Go tests.
+
+| Input | Exact | JavaScript formatting only | Total |
+| --- | ---: | ---: | ---: |
+| CSS suite | 1,013 | 0 | 1,013 |
+| Generated CSS | 100,000 | 0 | 100,000 |
+| HTML suite | 3,984 | 92 | 4,076 |
+| Generated HTML | 98,498 | 1,502 | 100,000 |
+
+Go indents embedded scripts but leaves JavaScript expressions unformatted. For every script-only difference the comparison requires an exact match to a second run of the reference HTML formatter with its JavaScript callback omitted. The CSS callback stays enabled. Whole-document comparisons repeat the complete MJML compilation with this change and still check diagnostics and failure messages.
+
+| Excluded assertions | Reason |
+| --- | --- |
+| JavaScript suite and JavaScript formatting inside HTML | The Go compiler has no JavaScript formatter. |
+| Nondefault formatting options, alternate line endings selected through options and duplicate runs of a source string | MJML calls the formatters with one fixed option set. Source line endings remain part of the inputs. |
+| Command line, editors, JavaScript option objects and Python implementation | The comparison exercises the in-memory JavaScript HTML and CSS formatters used by MJML. |
+
 ## Second HTML vocabulary
 
-Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in beautified output.
+Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. The table counts byte-for-byte matches.
 
 | Output | Valid, exact / total | Other, exact / total |
 | --- | ---: | ---: |
 | Default | 2,504 / 2,504 | 4,164 / 4,164 |
-| Beautify | 1,373 / 2,395 | 2,715 / 4,273 |
+| Beautify | 1,927 / 2,395 | 3,490 / 4,273 |
 | Minify | 1,520 / 1,520 | 5,144 / 5,144 |
 
-Overall 17,420 of 20,000 matched. All 2,580 differences were in beautified HTML. Ordered diagnostics and failure messages matched.
+Overall 18,749 of 20,000 matched. The remaining 1,251 differed only in JavaScript formatting (468 valid and 783 other inputs). The reference raised 695 TypeErrors, all matched as error strings. Ordered diagnostics and failure messages matched.
+
+## Semantic HTML vocabulary
+
+Set `SEMANTIC=1` to run `semantic.cjs` with seeds 903017, 913019, 923021 and 933023. This generator takes a separate vocabulary from HTML grouping and text-level elements, CSS Text, Fonts, Writing Modes and Selectors. It varies elements such as figure, figcaption, ruby and time, language and date attributes, sibling and attribute selectors, CSS declarations, whitespace, wrappers and column counts.
+
+The first run matched all 20,000 documents under strict validation. Default and beautified output each matched 6,668 of 6,668. Minified output matched 6,664 of 6,664. There were no diagnostics, failures or script exceptions.
 
 ## Varied inputs
 
@@ -151,6 +176,16 @@ Inline and head styles include media queries, nested conditionals, attribute sel
 The comparison runs 107 of the 111 upstream tests in the compiler and parser packages. Seven CLI tests run first against Node and then against the Go binary with the same arguments and assertions. Four tests of watch mode are excluded. The compiler tests run through a recorder that adapts fixture files to a virtual namespace and supplies a Go equivalent of the custom head component. Parser assertions run in JavaScript. The Go comparison checks compilation after the upstream preprocessor expands its template. It does not compare the internal parser objects.
 
 The real templates come from [mjml-app](https://github.com/mjmlio/mjml-app/tree/815823cbd13aae72b0e9aa70d710ff03f56711c9) (three) and [gulp-mjml](https://github.com/mjmlio/gulp-mjml/tree/44ec51b1537087b87f2421a371c2d1e511fd0712) (one), both MIT licensed. The remaining 25 come from the [email template gallery](https://github.com/mjmlio/email-templates/tree/a7230b13086c1746524839768fe0bc15a897d960). We could not verify a redistribution licence for those templates. They are compared locally and are absent from this repository.
+
+## Timing the formatting changes
+
+Build the same `tools/testdata/comparison/bench/speed.go` against each version of the module. Feed both binaries the JSON lines from `node varied-html.cjs 777000111 5000`. The benchmark uses the first 300 valid documents per mode, two Go processors, one warmup and the median of five timed batches. The repeated layout uses an inline stylesheet and three compilations per batch. These are elapsed milliseconds per document on one shared Linux host.
+
+| Output | Varied at 78f1711 | Varied at febbdaa | 100 sections at febbdaa | 200 sections | 400 sections |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 0.757 | 0.918 | 6.42 | 11.66 | 21.17 |
+| Beautify | 1.372 | 1.535 | 8.15 | 17.66 | 39.54 |
+| Minify | 1.667 | 0.896 | 13.08 | 26.52 | 54.02 |
 
 ## Compatibility boundaries
 
