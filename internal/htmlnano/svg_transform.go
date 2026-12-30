@@ -73,7 +73,7 @@ func transform(s string) (matrix, bool) {
 	}
 	return m, len(matches) > 0
 }
-func pathTransform(n *html.Node, path []segment) matrix {
+func pathTransform(n *html.Node) matrix {
 	m, ok := transform(attr(n, "transform"))
 	if !ok || has(n, "id") || has(n, "style") {
 		return identity
@@ -84,11 +84,6 @@ func pathTransform(n *html.Node, path []segment) matrix {
 		}
 	}
 	if m[0] != 1 || m[3] != 1 || m[1] != 0 || m[2] != 0 {
-		for _, p := range path {
-			if p.cmd|32 == 'a' && (math.Abs(m[0]) != math.Abs(m[3]) || math.Abs(m[1]) != math.Abs(m[2])) {
-				return identity
-			}
-		}
 		if stroke := inherited(n, "stroke"); stroke != "" && stroke != "none" {
 			if math.Abs(m[0]) != math.Abs(m[3]) || math.Abs(m[1]) != math.Abs(m[2]) {
 				return identity
@@ -108,16 +103,6 @@ func pathTransform(n *html.Node, path []segment) matrix {
 						put(n, k, dashNumbers.ReplaceAllStringFunc(v, func(s string) string { x, _ := strconv.ParseFloat(s, 64); return svgFloat(x * scale) }))
 					}
 				}
-			}
-		}
-	}
-	for _, p := range path {
-		if p.cmd|32 == 'a' {
-			scale := math.Hypot(m[0], m[1])
-			p.args[0] *= scale
-			p.args[1] *= scale
-			if m[0]*m[3] < m[1]*m[2] {
-				p.args[4] = 1 - p.args[4]
 			}
 		}
 	}
@@ -295,3 +280,43 @@ func simplifyTransform(n *html.Node, k string) {
 }
 
 var dashNumbers = regexp.MustCompile(`[+-]?(?:\d*\.)?\d+`)
+
+// Transform an ellipse by decomposing its new axes. SVG first expands the
+// input radii when the endpoints are farther apart than the diameter.
+func (m matrix) arc(a []float64, x, y float64) {
+	s, c := math.Sincos(a[2] * math.Pi / 180)
+	rx, ry := a[0], a[1]
+	if rx > 0 && ry > 0 {
+		h := math.Hypot((x*c+y*s)/(2*rx), (y*c-x*s)/(2*ry))
+		if h > 1 {
+			rx *= h
+			ry *= h
+		}
+	}
+	t := m.mul(matrix{rx * c, rx * s, -ry * s, ry * c, 0, 0})
+	last := t[2]*t[2] + t[3]*t[3]
+	sum := t[0]*t[0] + t[1]*t[1] + last
+	root := math.Hypot(t[0]-t[3], t[1]+t[2]) * math.Hypot(t[0]+t[3], t[1]-t[2])
+	major, minor := (sum+root)/2, (sum-root)/2
+	a[0], a[1], a[2] = math.Sqrt(major), math.Sqrt(max(0, minor)), 0
+	if root != 0 {
+		d := major - last
+		swap := math.Abs(d) <= 1e-6
+		if swap {
+			d = minor - last
+		}
+		r := t[0]*t[2] + t[1]*t[3]
+		u, v := t[0]*d+t[2]*r, t[1]*d+t[3]*r
+		if swap {
+			u, v = v, -u
+		}
+		a[2] = math.Atan2(v, u) * 180 / math.Pi
+		if math.Abs(a[2]) > 80 {
+			a[0], a[1] = a[1], a[0]
+			a[2] -= math.Copysign(90, a[2])
+		}
+	}
+	if (m[0] < 0) != (m[3] < 0) {
+		a[4] = 1 - a[4]
+	}
+}

@@ -111,7 +111,7 @@ func shift(op byte, a []float64, x, y float64) {
 		}
 	}
 }
-func optimizePath(n *html.Node) {
+func optimizePath(n *html.Node, cssStroke bool) {
 	d := attr(n, "d")
 	path := parsePath(d)
 	if len(path) == 0 {
@@ -130,23 +130,20 @@ func optimizePath(n *html.Node) {
 	if s := styleValue(n, "stroke-linecap"); s != "" {
 		cap = s
 	}
-	if has(n, "class") {
-		for p := n.Parent; p != nil; p = p.Parent {
-			if p.Data == "svg" {
-				for e := range p.Descendants() {
-					if e.Data == "style" && e.FirstChild != nil && strings.Contains(e.FirstChild.Data, "stroke:") {
-						stroke = "dynamic"
-						break
-					}
-				}
-				break
-			}
-		}
+	if cssStroke && has(n, "class") {
+		stroke = "dynamic"
 	}
 	safe := stroke == "" || stroke == "none" || cap == "round" && inherited(n, "stroke-linejoin") == "round"
 	marker := inherited(n, "marker-mid") != "" || styleValue(n, "marker-mid") != ""
-	mat := pathTransform(n, path)
-	for i, item := range path {
+	mat := pathTransform(n)
+	for i := 0; i < len(path); i++ {
+		if mat == identity && path[i].cmd|32 == 'c' && i+1 < len(path) {
+			if arcs, count := joinCurves(path[i:], x, y); count > 0 {
+				i += count - len(arcs)
+				copy(path[i:], arcs)
+			}
+		}
+		item := path[i]
 		c, a := item.cmd|32, item.args
 		oldRX, oldRY, oldOp := rx, ry, previous
 		baseX, baseY := mat.point(x, y)
@@ -174,29 +171,38 @@ func optimizePath(n *html.Node) {
 			c = 'l'
 		}
 		relative := item.cmd >= 'a'
-		if relative {
-			shift(c, a, x, y)
-		}
 		u, v := a[len(a)-2], a[len(a)-1]
+		if relative {
+			u += x
+			v += y
+		}
 		bx, by := px, py
 		if i == 0 {
-			bx, by = 0, 0
+			baseX, baseY, bx, by = 0, 0, 0, 0
 		}
-		if c == 'a' {
-			a[5], a[6] = mat.point(u, v)
-			if mat != identity && a[0] == a[1] {
-				r := max(a[0]*math.Hypot(mat[0], mat[1]), math.Hypot(a[5]-baseX, a[6]-baseY)/2)
-				a[0], a[1] = r, r
+		if c == 'a' && mat != identity {
+			mat.arc(a, u-x, v-y)
+		}
+		if relative && i > 0 {
+			if mat != identity {
+				start := 0
+				if c == 'a' {
+					start = 5
+				}
+				for j := start; j < len(a); j += 2 {
+					a[j], a[j+1] = mat[0]*a[j]+mat[2]*a[j+1], mat[1]*a[j]+mat[3]*a[j+1]
+				}
 			}
 		} else {
-			for j := 0; j < len(a); j += 2 {
+			start := 0
+			if c == 'a' {
+				start = 5
+			}
+			for j := start; j < len(a); j += 2 {
 				a[j], a[j+1] = mat.point(a[j], a[j+1])
 			}
+			shift(c, a, -baseX, -baseY)
 		}
-		if i == 0 {
-			baseX, baseY = 0, 0
-		}
-		shift(c, a, -baseX, -baseY)
 		shift(c, a, baseX-bx, baseY-by)
 		if c == 's' || c == 't' {
 			if c == 's' && previous != 'c' || c == 't' && previous != 'q' {
@@ -356,37 +362,127 @@ func strongRound(x float64) float64 {
 	return fixed
 }
 
-// Fit a circle through the endpoints and midpoint. Check both quarter
-// points using the preset's absolute and radius-relative tolerances.
-func cubicArc(a []float64) []float64 {
-	at := func(t float64) (float64, float64) {
-		u := 1 - t
-		return 3*u*u*t*a[0] + 3*u*t*t*a[2] + t*t*t*a[4], 3*u*u*t*a[1] + 3*u*t*t*a[3] + t*t*t*a[5]
-	}
-	x, y := at(.5)
-	dx, dy := a[4], a[5]
+// Fit a circle through a cubic's start, midpoint and end. Adjacent cubics
+// can share one arc when their sampled points lie on the same circle.
+func atCubic(a []float64, t float64) point {
+	u := 1 - t
+	return point{3*u*u*t*a[0] + 3*u*t*t*a[2] + t*t*t*a[4], 3*u*u*t*a[1] + 3*u*t*t*a[3] + t*t*t*a[5]}
+}
+func centerOf(a []float64) (point, float64) {
+	mid := atCubic(a, .5)
+	x, y, dx, dy := mid.x, mid.y, a[4], a[5]
 	det := 2 * (x*dy - y*dx)
 	if det == 0 {
-		return nil
+		return point{}, 0
 	}
 	cx := ((x*x+y*y)*dy - (dx*dx+dy*dy)*y) / det
 	cy := ((dx*dx+dy*dy)*x - (x*x+y*y)*dx) / det
-	r := math.Hypot(cx, cy)
-	if r >= 1e15 {
-		return nil
+	return point{cx, cy}, math.Hypot(cx, cy)
+}
+func fitsArc(a []float64, center point, r float64) bool {
+	if !(r > 0 && r < 1e15) {
+		return false
 	}
-	for _, t := range []float64{.25, .75} {
-		px, py := at(t)
-		if math.Abs(math.Hypot(px-cx, py-cy)-r) > math.Min(.0025, .005*r) {
-			return nil
+	for _, t := range []float64{0, .25, .5, .75, 1} {
+		p := atCubic(a, t).minus(center)
+		if math.Abs(math.Hypot(p.x, p.y)-r) > math.Min(.0025, .005*r) {
+			return false
 		}
 	}
-	sweep := 0.0
-	if x*dy > y*dx {
+	return true
+}
+func cubicArc(a []float64) []float64 {
+	center, r := centerOf(a)
+	if !fitsArc(a, center, r) {
+		return nil
+	}
+	sweep := 0.
+	if a[5]*a[0] > a[4]*a[1] {
 		sweep = 1
 	}
 	r = strongRound(r)
-	return []float64{r, r, 0, 0, sweep, dx, dy}
+	return []float64{r, r, 0, 0, sweep, a[4], a[5]}
+}
+func joinCurves(path []segment, x, y float64) ([]segment, int) {
+	var curves [][]float64
+	var arc []float64
+	arcAngle := func(c, end point) float64 {
+		v := c.minus(end)
+		return math.Acos(min(1, max(-1, c.dot(v)/math.Sqrt(c.dot(c)*v.dot(v)))))
+	}
+	var control, delta, center point
+	var r, angle float64
+	for _, cmd := range path {
+		op := cmd.cmd | 32
+		if op != 'c' && op != 's' {
+			break
+		}
+		a := append([]float64(nil), cmd.args...)
+		if cmd.cmd < 'a' {
+			shift(op, a, -x, -y)
+		}
+		if op == 's' {
+			a = append([]float64{control.x, control.y}, a...)
+		}
+		if len(curves) == 0 {
+			center, r = centerOf(a)
+			arc = cubicArc(a)
+		}
+		rel := center.minus(delta)
+		if !fitsArc(a, rel, r) {
+			// The next cubic may provide a better fit for both segments.
+			if len(curves) > 1 {
+				break
+			}
+			if len(curves) == 1 {
+				rel, r = centerOf(a)
+				center = point{rel.x + delta.x, rel.y + delta.y}
+				arc = cubicArc(a)
+				if arc == nil || !fitsArc(curves[0], center, r) {
+					break
+				}
+				angle = arcAngle(center, delta)
+			}
+		}
+		end := point{a[4], a[5]}
+		theta := arcAngle(rel, end)
+		if angle+theta > 2*math.Pi+.001 {
+			break
+		}
+		angle += theta
+		control = end.minus(point{a[2], a[3]})
+		curves = append(curves, a)
+		delta.x += end.x
+		delta.y += end.y
+		x += end.x
+		y += end.y
+		if 2*math.Pi-angle <= .001 {
+			break
+		}
+	}
+	count := len(curves)
+	if count < 2 || arc == nil {
+		return nil, 0
+	}
+	a := arc
+	if angle > math.Pi {
+		a[3] = 1
+	}
+	a[5], a[6] = delta.x, delta.y
+	out := []segment{{'a', a}}
+	if 2*math.Pi-angle <= .001 {
+		a[5], a[6] = 2*(center.x-delta.x), 2*(center.y-delta.y)
+		out = append(out, segment{'a', []float64{a[0], a[1], 0, 0, a[4], delta.x - a[5], delta.y - a[6]}})
+	}
+	if count < len(path) && path[count].cmd|32 == 's' {
+		next := &path[count]
+		args := append([]float64(nil), next.args...)
+		if next.cmd == 'S' {
+			shift('s', args, -x, -y)
+		}
+		*next = segment{'c', append([]float64{control.x, control.y}, args...)}
+	}
+	return out, count
 }
 func arcRadius(a []float64) float64 {
 	r := a[0]
@@ -401,7 +497,7 @@ func arcRadius(a []float64) float64 {
 	}
 	for _, scale := range []float64{1000, 100, 10, 1} {
 		v := math.Round(r*scale) / scale
-		if math.Abs(height(v)-h) >= .001 {
+		if !(math.Abs(height(v)-h) < .001) {
 			break
 		}
 		r = v

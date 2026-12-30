@@ -221,8 +221,8 @@ func overlaps(a, b []polygon, budget *int) bool {
 	}
 	return false
 }
-func samePaint(n, c *html.Node) bool {
-	if strings.Contains(attr(c, "style"), "url(") || strings.Contains(attr(c, "style"), "clip-path:") || strings.Contains(attr(c, "style"), "mask-image:") || has(c, "class") && hasStyle(c) || len(n.Attr) != len(c.Attr) {
+func samePaint(n, c *html.Node, cssURL bool) bool {
+	if strings.Contains(attr(c, "style"), "url(") || strings.Contains(attr(c, "style"), "clip-path:") || strings.Contains(attr(c, "style"), "mask-image:") || has(c, "class") && cssURL || len(n.Attr) != len(c.Attr) {
 		return false
 	}
 	for _, a := range n.Attr {
@@ -238,7 +238,7 @@ func samePaint(n, c *html.Node) bool {
 	}
 	return true
 }
-func mergePaths(parent *html.Node) {
+func mergePaths(parent *html.Node, cssURL bool) {
 	budget := 1000000
 	for n := parent.FirstChild; n != nil && budget > 0; n = n.NextSibling {
 		if n.Data != "path" || n.FirstChild != nil || n.NextSibling == nil || n.NextSibling.Data != "path" {
@@ -250,7 +250,7 @@ func mergePaths(parent *html.Node) {
 		}
 		bounds := pathHulls(path)
 		merged := false
-		for c := n.NextSibling; c != nil && c.Data == "path" && c.FirstChild == nil && samePaint(n, c); c = n.NextSibling {
+		for c := n.NextSibling; c != nil && c.Data == "path" && c.FirstChild == nil && samePaint(n, c, cssURL); c = n.NextSibling {
 			p := parsePath(attr(c, "d"))
 			if len(p) == 0 {
 				break
@@ -269,19 +269,6 @@ func mergePaths(parent *html.Node) {
 			put(n, "d", pathString(path))
 		}
 	}
-}
-func hasStyle(n *html.Node) bool {
-	for n != nil && n.Data != "svg" {
-		n = n.Parent
-	}
-	if n != nil {
-		for c := range n.Descendants() {
-			if c.Data == "style" && c.FirstChild != nil && strings.Contains(c.FirstChild.Data, "url(") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Convert an endpoint arc to its center parametrization, then split at

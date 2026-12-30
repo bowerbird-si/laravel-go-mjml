@@ -145,6 +145,7 @@ func svgRefs(root *html.Node) map[string]string {
 				continue
 			}
 			refs[id] = short
+			delete(ids, id)
 			break
 		}
 	}
@@ -301,9 +302,6 @@ func svg(root *html.Node) (string, bool) {
 					v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
 				}
 				b.WriteString(svgTextEscape.Replace(v))
-				return
-			}
-			if optimize && n != root && hidden(n) {
 				return
 			}
 			switch n.Data {

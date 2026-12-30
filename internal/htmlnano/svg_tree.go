@@ -49,9 +49,14 @@ func svgClean(root *html.Node) {
 	used := map[string]bool{}
 	filter := false
 	dynamic := false
+	var cssStroke, cssURL bool
 	for n := range root.Descendants() {
 		if n.Data == "style" && n.FirstChild != nil || n.Data == "script" {
 			dynamic = true
+		}
+		if n.Data == "style" && n.FirstChild != nil {
+			cssStroke = cssStroke || strings.Contains(n.FirstChild.Data, "stroke:")
+			cssURL = cssURL || strings.Contains(n.FirstChild.Data, "url(")
 		}
 		if n.Data == "filter" {
 			filter = true
@@ -63,6 +68,13 @@ func svgClean(root *html.Node) {
 			return
 		}
 		if n.Data == "foreignObject" {
+			for c := n.FirstChild; c != nil; {
+				next := c.NextSibling
+				if c.Type == html.TextNode && strings.TrimSpace(c.Data) == "" {
+					n.RemoveChild(c)
+				}
+				c = next
+			}
 			return
 		}
 		preserve = preserve || slices.Contains(spec.TextElems, n.Data)
@@ -189,7 +201,7 @@ func svgClean(root *html.Node) {
 			continue
 		}
 		if slices.Contains([]string{"path", "glyph", "missing-glyph"}, n.Data) && has(n, "d") {
-			optimizePath(n)
+			optimizePath(n, cssStroke)
 		}
 		for _, k := range []string{"transform", "gradientTransform", "patternTransform"} {
 			simplifyTransform(n, k)
@@ -201,10 +213,10 @@ func svgClean(root *html.Node) {
 			sortSVGAttrs(n.Attr)
 		}
 	}
-	mergePaths(root)
+	mergePaths(root, cssURL)
 	for n := range root.Descendants() {
 		if n.Type == html.ElementNode {
-			mergePaths(n)
+			mergePaths(n, cssURL)
 		}
 	}
 

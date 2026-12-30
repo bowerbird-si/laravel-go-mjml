@@ -8,7 +8,14 @@ import (
 )
 
 func TestMinify(t *testing.T) {
-	f, err := os.Open("testdata/minify.jsonl")
+	for _, name := range []string{"minify", "svg"} {
+		t.Run(name, func(t *testing.T) { checkMinify(t, "testdata/"+name+".jsonl") })
+	}
+}
+
+func checkMinify(t *testing.T, path string) {
+	t.Helper()
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

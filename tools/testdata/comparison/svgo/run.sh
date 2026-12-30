@@ -15,5 +15,8 @@ git -C upstream checkout --quiet FETCH_HEAD
 node tables.mjs upstream >svgo.json
 cmp svgo.json "$root/internal/htmlnano/svgo.json"
 node generate.cjs upstream >cases.jsonl
-test "$(wc -l < cases.jsonl)" -eq 283
+test "$(wc -l < cases.jsonl)" -eq 100283
 ./check <cases.jsonl
+if [[ ${GOLDEN:-0} == 1 ]]; then
+  sed -n '284,315p' cases.jsonl >"$root/internal/htmlnano/testdata/svg.jsonl"
+fi
