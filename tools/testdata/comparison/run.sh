@@ -25,6 +25,8 @@ node examples.cjs | ./check 49
 node attributes.cjs | ./check 851
 node options.cjs | ./check 16
 node interactions.cjs | ./check 75
+node pairs.cjs | ./check 2883
+node edges.cjs | ./check 324
 node endings.cjs | ./check 621
 node svgo/documents.cjs | ./check 88
 node dispatch.cjs "$root/internal/htmlnano/svgo.json" | ./check 6017
@@ -34,12 +36,12 @@ node all.cjs | ./all
 # Combine seeds so a difference in the first batch does not hide later batches.
 for seed in 7 100007 200007 300007; do
   node varied.cjs "$seed" 5000
-done | node beautify/scripts.cjs | ./check 20000
+done | ./check 20000
 node varied.cjs 8978791 2000 | ./check 2000
 if [[ ${VARIED_HTML:-0} == 1 ]]; then
   for seed in 777000111 778000114 779000117 780000120; do
     node varied-html.cjs "$seed" 5000
-  done | node beautify/scripts.cjs | ./check 20000
+  done | ./check 20000
 fi
 if [[ ${MIXED_MAIL:-0} == 1 ]]; then
   node observatory.cjs "$root/internal/htmlnano/svgo.json" | ./check 20000
@@ -58,4 +60,14 @@ if [[ ${BENCH:-0} == 1 ]]; then
   node bench/bench.cjs bench/large.mjml
   cp bench/Cargo.toml.txt bench/Cargo.toml
   cargo run --release --manifest-path bench/Cargo.toml
+fi
+
+if [[ ${MAIL_VOCABULARY:-0} == 1 ]]; then
+  for variant in full plain; do
+    base=712044511
+    if [[ $variant == plain ]]; then base=383650912; fi
+    for i in 0 1 2 3; do
+      node mail.cjs "$((base + i * 1000003))" 5000 "$variant"
+    done | ./check 20000
+  done
 fi

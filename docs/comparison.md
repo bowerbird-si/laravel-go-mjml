@@ -100,6 +100,32 @@ The Go HTML formatter passes embedded JavaScript, JSON and JSON-LD to the JavaSc
 | Nondefault formatting options, alternate line endings selected through options and duplicate runs of a source string | MJML calls the formatters with one fixed option set. Source line endings remain part of the inputs. |
 | Command line, editors, JavaScript option objects and Python implementation | The comparison exercises the in-memory HTML, CSS and JavaScript formatters used by MJML. |
 
+## Component placement and public fixtures
+
+The main comparison puts each of the 31 preset components inside every component, including itself and the head. All 2,883 combinations of parent, child and output mode matched. This includes errors raised by the renderer after soft validation.
+
+Run `bash tools/testdata/comparison/corpus/run.sh` to test source fragments drawn from the MIT-licensed js-beautify 2.0.3, postcss-parser-tests 8.10.0 and SVGO 4.1.0 suites. The script pins the commits and keeps the source trees outside the module. Each input rotates to the next preset component and appears once in its content and once in its `css-class` attribute. JavaScript and CSS inputs use script and style elements in the content cases. The compiler runs all three output modes.
+
+The first run matched 79,526 of 79,818 documents. Of the 292 differing documents, 226 had HTML differences, 69 had diagnostic differences and six had different failure messages. These counts overlap. After correcting CRLF handling in conditional comments, parsing of templated closing tags, paragraph boundaries, diagnostic line offsets and CSS formatter directives, all 79,818 matched.
+
+The following counts group documents by the result returned by MJML. Valid means the compiler produced HTML without diagnostics in the selected mode. Other includes diagnostics and thrown errors. The mail generator sometimes skips validation.
+
+| Input | Mode | Valid | Other | Differences |
+| --- | --- | ---: | ---: | ---: |
+| Public fixtures | Default | 19,170 | 7,436 | 0 |
+| Public fixtures | Beautify | 19,170 | 7,436 | 0 |
+| Public fixtures | Minify | 18,681 | 7,925 | 0 |
+| Mail | Default | 2,311 | 4,357 | 0 |
+| Mail | Beautify | 2,253 | 4,415 | 0 |
+| Mail | Minify | 1,228 | 5,436 | 0 |
+| Mail without scripts or BOMs | Default | 2,374 | 4,294 | 0 |
+| Mail without scripts or BOMs | Beautify | 2,208 | 4,460 | 0 |
+| Mail without scripts or BOMs | Minify | 1,284 | 5,380 | 0 |
+
+Set `MAIL_VOCABULARY=1` on the main comparison command to include both 20,000-document mail batches. Each uses four seeds spaced 1,000,003 apart, starting at 712044511 and 383650912 respectively. The second generator removes scripts and byte order marks from the input before either compiler sees it. The first runs matched 19,956 and 19,951 documents. Both now match all 20,000.
+
+The separate `edges.cjs` set covers 36 inputs, including unfinished markup, whitespace, standalone carousel images, template declarations, SVG, JavaScript and JSON. All 324 combinations of input, validation level and output mode matched.
+
 ## Second HTML vocabulary
 
 Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. The table counts byte-for-byte matches.
@@ -127,7 +153,7 @@ Set `MIXED_MAIL=1` for two further generators. Both combine SVG, malformed marku
 | `observatory.cjs` | 6,667 | 6,666 | 6,667 | 20,000 / 20,000 |
 | `festival.cjs` | 4,000 | 4,000 | 4,000 | 12,000 / 12,000 |
 
-The first generator exposed five differences in SVG handling. After the fixes, the second generator matched on its first run. It renders each of 4,000 sources in all three modes. Neither set required the JavaScript formatting exception.
+The first generator exposed five differences in SVG handling. After the fixes, the second generator matched on its first run. It renders each of 4,000 sources in all three modes.
 
 ## Semantic HTML vocabulary
 
