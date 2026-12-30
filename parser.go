@@ -29,7 +29,7 @@ type Component struct {
 // Node records one parsed element. Order preserves source attribute order.
 type Node struct {
 	includeIssue string
- comment bool
+	comment      bool
 	Tag          string     `json:"tagName"`
 	Content      string     `json:"content,omitempty"`
 	File         string     `json:"file,omitempty"`
@@ -134,12 +134,12 @@ func Parse(source string, o Options) (*Node, []Diagnostic, error) {
 		return nil, nil, err
 	}
 	var issues []Diagnostic
-	validation:=&ValidationError{Path:o.ActualPath}
- if o.ValidationLevel != "skip" {
-		issues = o.validate(root, issues,validation)
+	validation := &ValidationError{Path: o.ActualPath}
+	if o.ValidationLevel != "skip" {
+		issues = o.validate(root, issues, validation)
 	}
 	if o.ValidationLevel == "strict" && len(issues) > 0 {
- validation.Issues=issues
+		validation.Issues = issues
 		return nil, issues, validation
 	}
 	return root, issues, nil
@@ -204,7 +204,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				}
 				p.Limits.MaxElements--
 				raw = "<!--" + event.Data + "-->"
-				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", comment:true, Content: raw, Attributes: Attributes{}, Line: ln, File: file})
+				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", comment: true, Content: raw, Attributes: Attributes{}, Line: ln, File: file})
 			}
 		case html.StartTagToken, html.SelfClosingTagToken:
 			if p.Limits.MaxElements <= 0 {

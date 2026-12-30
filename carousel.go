@@ -29,6 +29,10 @@ func (e *element) carouselStyle(id string, n int) string {
 		groups[7] = append(groups[7], prefix+"-thumbnail-"+index+":hover "+after+"+ .mj-carousel-main .mj-carousel-image-"+index)
 	}
 	a := e.a
+	w, ok := a["icon-width"]
+	if !ok {
+		w = "undefined"
+	}
 	return `
     .mj-carousel {
       -webkit-user-select: none;
@@ -38,7 +42,7 @@ func (e *element) carouselStyle(id string, n int) string {
 
     .mj-carousel-` + id + `-icons-cell {
       display: table-cell !important;
-      width: ` + a["icon-width"] + ` !important;
+      width: ` + w + ` !important;
     }
 
     .mj-carousel-radio,

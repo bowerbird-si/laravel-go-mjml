@@ -30,6 +30,7 @@ type Context struct {
 
 type renderer struct {
 	work      int
+	inHead    bool
 	selectors []rule
 	Options
 	title, preview, bp, lang, dir, before string
@@ -64,8 +65,9 @@ func (o ordered) list() []string {
 }
 
 type element struct {
-	family    string
-	specified Attributes
+	family          string
+	accordionFamily string
+	specified       Attributes
 	*renderer
 	*Node
 	a                                                 Attributes
@@ -77,6 +79,19 @@ type element struct {
 var shortColor = regexp.MustCompile(`^#\w{3}$`)
 
 func (r *renderer) element(n *Node, parent string) *element {
+	if r.inHead {
+		switch n.Tag {
+		case "mj-column", "mj-group":
+			r.err = errors.New("addMediaQuery is not a function")
+			return nil
+		case "mj-image", "mj-navbar", "mj-accordion":
+			r.err = errors.New("component.context.addHeadStyle is not a function")
+			return nil
+		case "mj-carousel":
+			r.err = errors.New("component.context.addComponentHeadSyle is not a function")
+			return nil
+		}
+	}
 	d, ok := r.definition(n.Tag)
 	if !ok {
 		return nil
@@ -84,6 +99,14 @@ func (r *renderer) element(n *Node, parent string) *element {
 	a := Attributes{}
 	if !r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent) {
 		return nil
+	}
+	// Attribute types are looked up on a JavaScript object upstream.
+	for key := range n.Attributes {
+		switch key {
+		case "constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__":
+			r.err = errors.New("typeConfig.match is not a function")
+			return nil
+		}
 	}
 	maps.Copy(a, n.Attributes)
 	if v, ok := a["mj-class"]; ok {
@@ -225,6 +248,9 @@ func renderDocument(root *Node, res Result, o Options) (Result, error) {
 	r := &renderer{Options: o, bp: "480px", lang: cmp.Or(root.Attributes["lang"], "und"), dir: cmp.Or(root.Attributes["dir"], "auto"), desktop: root.Attributes["owa"] == "desktop", defaults: map[string]Attributes{}, classes: map[string]Attributes{}, inherited: map[string]map[string]Attributes{}}
 	r.work = max(1<<20, min(o.Limits.MaxOutput, 1<<29)*3)
 	r.header(root)
+	if r.err != nil {
+		return res, r.err
+	}
 	body := root.child("mj-body")
 	if body == nil {
 		//lint:ignore ST1005 Keep the exact upstream diagnostic.

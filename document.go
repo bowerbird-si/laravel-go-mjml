@@ -2,7 +2,6 @@
 package mjml
 
 import (
-	"errors"
 	"maps"
 	"strings"
 
@@ -43,12 +42,26 @@ func (r *renderer) header(root *Node) {
 	if h == nil {
 		return
 	}
+	r.inHead = true
+	r.headChildren(h, true)
+	r.inHead = false
+}
+func (r *renderer) headChildren(h *Node, outer bool) {
+	first := len(r.raw)
+	if !outer {
+		defer func() { r.raw = r.raw[:first] }()
+	}
 	for _, n := range h.Children {
 		if n.Tag == "mj-breakpoint" {
-			r.bp = n.Attributes["width"]
+			if width, ok := n.Attributes["width"]; ok {
+				r.bp = width
+			}
 		}
 	}
 	for _, n := range h.Children {
+		if r.err != nil {
+			return
+		}
 		a := n.Attributes
 		if custom, _ := r.definition(n.Tag); custom.HeadStyle != nil {
 			r.css = append(r.css, custom.HeadStyle(r.bp))
@@ -63,31 +76,33 @@ func (r *renderer) header(root *Node) {
 		case "mj-preview":
 			r.preview = n.Content
 		case "mj-breakpoint":
-			r.bp = a["width"]
+			if width, ok := a["width"]; ok {
+				r.bp = width
+			}
 		case "mj-raw":
 			r.raw = append(r.raw, jswhite.Trim(n.Content))
 		case "mj-font":
-			r.fonts.set(a["name"], a["href"])
+			url, ok := a["href"]
+			if !ok {
+				url = "undefined"
+			}
+			r.fonts.set(a["name"], url)
 		case "mj-style":
 			if a["inline"] == "inline" || r.InlineStyles {
 				r.inline = append(r.inline, n.Content)
 			} else {
 				r.css = append(r.css, n.Content)
 			}
-		case "mj-column", "mj-group":
-			r.err = errors.New("addMediaQuery is not a function")
-			return
-		case "mj-image", "mj-navbar", "mj-accordion":
-			r.err = errors.New("component.context.addHeadStyle is not a function")
-			return
-		case "mj-carousel":
-			r.err = errors.New("component.context.addComponentHeadSyle is not a function")
-			return
+		case "mj-head":
+			r.headChildren(n, false)
 		case "mj-attributes":
 			for _, child := range n.Children {
 				dest, key := r.defaults, child.Tag
 				if key == "mj-class" {
 					dest, key = r.classes, child.Attributes["name"]
+					if _, ok := child.Attributes["name"]; !ok {
+						key = "undefined"
+					}
 					if r.inherited[key] == nil {
 						r.inherited[key] = map[string]Attributes{}
 					}

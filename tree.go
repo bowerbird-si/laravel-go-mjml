@@ -58,12 +58,12 @@ func CompileTree(root *Node, o Options) (Result, error) {
 		return Result{}, err
 	}
 	res := Result{Root: tree}
-	validation:=&ValidationError{Path:o.ActualPath}
- if o.ValidationLevel != "skip" {
-		res.Issues = o.validate(tree, nil,validation)
+	validation := &ValidationError{Path: o.ActualPath}
+	if o.ValidationLevel != "skip" {
+		res.Issues = o.validate(tree, nil, validation)
 	}
 	if o.ValidationLevel == "strict" && len(res.Issues) > 0 {
- validation.Issues=res.Issues
+		validation.Issues = res.Issues
 		return Result{Issues: res.Issues}, validation
 	}
 	return renderDocument(tree, res, o)

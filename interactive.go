@@ -11,10 +11,15 @@ import (
 
 func (e *element) passAttributes(c *element) {
 	keys := ""
+	c.family, c.accordionFamily = e.family, e.accordionFamily
 	switch e.Tag {
 	case "mj-accordion", "mj-accordion-element":
 		keys = "border icon-align icon-width icon-height icon-position icon-wrapped-url icon-wrapped-alt icon-unwrapped-url icon-unwrapped-alt"
-		c.family = cmp.Or(e.a["font-family"], e.family)
+		if e.Tag == "mj-accordion" {
+			c.accordionFamily = e.a["font-family"]
+		} else {
+			c.family = e.a["font-family"]
+		}
 	case "mj-navbar":
 		c.a["navbarBaseUrl"] = e.a["base-url"]
 	case "mj-social":
@@ -88,7 +93,7 @@ func (e *element) accordion() string {
       </tr>
     `
 	}
-	family := e.family
+	family := cmp.Or(e.family, e.accordionFamily)
 	if _, ok := e.Attributes["font-family"]; ok {
 		family = a["font-family"]
 	}
@@ -166,7 +171,11 @@ func (e *element) navbar() string {
 		}
 		href := a.attrs("href")
 		if base := a["navbarBaseUrl"]; base != "" {
-			href = attr("href", base+a["href"])
+			link, ok := a["href"]
+			if !ok {
+				link = "undefined"
+			}
+			href = attr("href", base+link)
 		}
 		return "\n        " + cond("\n          <td\n            "+attr("style", pad)+attr("class", suffix(a["css-class"]))+"\n          >\n        ") + `
         

@@ -270,7 +270,7 @@ func groupPixel(n float64) string {
 
 func (e *element) groupChildWidth(c *element) string {
 	if c.Tag == "mj-column" || c.Tag == "mj-group" {
-		return groupPixel(c.pixels())
+		return groupPixel(math.Trunc(c.pixels()))
 	}
 	if w := c.a["width"]; w != "" {
 		v, u := widthOf(w)

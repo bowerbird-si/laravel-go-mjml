@@ -19,9 +19,9 @@ type Diagnostic struct {
 
 // ValidationError contains every diagnostic produced in strict mode.
 type ValidationError struct {
-	Issues []Diagnostic
-	Path   string
- comments map[int]bool
+	Issues   []Diagnostic
+	Path     string
+	comments map[int]bool
 }
 
 func (e *ValidationError) Error() string {
@@ -35,13 +35,25 @@ func (e *ValidationError) Error() string {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
-		file:=path;if e.comments[i]{file="undefined"};fmt.Fprintf(&b, "Line %d of %s (%s) — %s", d.Line, file, d.Tag, d.Message)
+		file := path
+		if e.comments[i] {
+			file = "undefined"
+		}
+		fmt.Fprintf(&b, "Line %d of %s (%s) — %s", d.Line, file, d.Tag, d.Message)
 	}
 	return b.String()
 }
 
 func (o Options) validate(n *Node, out []Diagnostic, validation *ValidationError) []Diagnostic {
-	add := func(n *Node, msg string) { if n.comment {if validation.comments==nil{validation.comments=map[int]bool{}};validation.comments[len(out)]=true};out = append(out, Diagnostic{n.Line, n.Tag, msg}) }
+	add := func(n *Node, msg string) {
+		if n.comment {
+			if validation.comments == nil {
+				validation.comments = map[int]bool{}
+			}
+			validation.comments[len(out)] = true
+		}
+		out = append(out, Diagnostic{n.Line, n.Tag, msg})
+	}
 	if n.includeIssue != "" {
 		add(n, n.includeIssue)
 	}
@@ -79,7 +91,7 @@ func (o Options) validate(n *Node, out []Diagnostic, validation *ValidationError
 		}
 	}
 	for _, ch := range n.Children {
-		out = o.validate(ch, out,validation)
+		out = o.validate(ch, out, validation)
 	}
 	return out
 }
