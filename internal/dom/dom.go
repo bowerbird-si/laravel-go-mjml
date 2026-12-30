@@ -31,18 +31,29 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 	depth := 0
 	contexts := []bool{o.XML}
 	pop := func() { parent = parent.Parent; depth-- }
+	var text strings.Builder
+	flush := func() {
+		if text.Len() > 0 {
+			parent.AppendChild(&html.Node{Type: html.TextNode, Data: text.String()})
+			text.Reset()
+		}
+	}
 	for count := 0; ; count++ {
 		if count >= 500000 {
 			return nil, ErrLimit
 		}
 		t := scan.next()
+		if t.kind == html.TextNode && (!t.emitEmpty || t.data != "" || text.Len() > 0) {
+			text.WriteString(t.data)
+			continue
+		}
 		if t.kind == html.ErrorNode {
+			flush()
 			break
 		}
 		if t.kind != html.ElementNode {
-			if t.kind != html.TextNode || t.data != "" || o.Version == 7 {
-				parent.AppendChild(&html.Node{Type: t.kind, Data: t.data})
-			}
+			flush()
+			parent.AppendChild(&html.Node{Type: t.kind, Data: t.data})
 			continue
 		}
 		name := t.data
@@ -51,6 +62,7 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 				contexts = contexts[:len(contexts)-1]
 			}
 			if !o.XML && name == "br" {
+				flush()
 				parent.AppendChild(&html.Node{Type: html.ElementNode, Data: name})
 				continue
 			}
@@ -60,17 +72,20 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 			}
 			if target == root {
 				if !o.XML && name == "p" {
+					flush()
 					parent.AppendChild(&html.Node{Type: html.ElementNode, Data: name})
 				}
 				continue
 			}
+			flush()
 			for parent != target.Parent {
 				pop()
 			}
 			continue
 		}
+		flush()
 		if !o.XML {
-			for parent != root && impliedClose(parent.Data, name) {
+			for parent != root && ImpliedClose(parent.Data, name) {
 				pop()
 			}
 		}
@@ -130,9 +145,9 @@ func Render(root *html.Node, o Options, limit int) (string, error) {
 			switch n.Type {
 			case html.CommentNode:
 				b.WriteString("<!--" + n.Data + "-->")
-			case directive:
+			case Directive:
 				b.WriteString("<" + n.Data + ">")
-			case cdata:
+			case CDATA:
 				b.WriteString("<![CDATA[" + n.Data + "]]>")
 			case html.TextNode:
 				if o.Decode && (o.XML || svg || !strings.Contains(" style script xmp iframe noembed noframes plaintext noscript ", " "+parent.Data+" ")) {

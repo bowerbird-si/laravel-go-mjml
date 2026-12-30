@@ -3,6 +3,8 @@ package mjml
 
 // CSS priority and presentation attributes follow Juice 11.1.1 (MIT).
 import (
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+
 	"errors"
 	"github.com/andybalholm/cascadia"
 	"golang.org/x/net/html"
@@ -54,7 +56,7 @@ func parts(s string, limit int, repair bool, xml bool) ([]htmlPart, error) {
 				n.Attr = append(n.Attr, html.Attribute{Key: k, Val: a[k]})
 			}
 			if repair && !xml {
-				for parent != root && impliedClose(parent.Data, n.Data) {
+				for parent != root && dom.ImpliedClose(parent.Data, n.Data) {
 					closeParent()
 				}
 			}
@@ -361,26 +363,23 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 		css = cssComment.ReplaceAllString(css, "")
 		rules = inlineRules(css)
 	}
-	list, err := parts(s, r.Limits.htmlDepth(), true, xml)
-	if err != nil {
-		return "", err
+	options := dom.Options{Version: 9, XML: xml}
+	if xml {
+		options.Version = 10
 	}
-	if len(rules) > 0 && len(list) > 4000000/len(rules) {
+	root, err := dom.Parse(s, options, r.Limits.htmlDepth())
+	if err != nil {
 		return "", ErrLimit
 	}
-	var out strings.Builder
 	invalid := false
-	for i, p := range list {
-		n := p.node
-		if n == nil {
-			out.WriteString(p.raw)
+	budget := 4000000
+	for n := range root.Descendants() {
+		if n.Type != html.ElementNode {
 			continue
 		}
-		if p.closing {
-			if !xml || n.FirstChild != nil {
-				out.WriteString(p.raw)
-			}
-			continue
+		budget -= len(rules)
+		if budget < 0 {
+			return "", ErrLimit
 		}
 		var matches []rule
 		for _, rule := range rules {
@@ -420,19 +419,18 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			}
 			r.JuiceOptions.apply(n, matches)
 		}
-		empty := xml && (p.self || i+1 < len(list) && list[i+1].node == n)
-		out.WriteString(tagText(n, empty, xml))
-		if out.Len() > r.Limits.MaxOutput {
-			return "", ErrLimit
-		}
 	}
 	if invalid {
 		return "", errCSSProperty
 	}
-	if restore != nil {
-		return restore(out.String()), nil
+	out, err := dom.Render(root, options, r.Limits.MaxOutput)
+	if err != nil {
+		return "", ErrLimit
 	}
-	return out.String(), nil
+	if restore != nil {
+		out = restore(out)
+	}
+	return out, nil
 }
 
 // Keep template expressions opaque while the HTML tokenizer reads attributes.
@@ -483,30 +481,4 @@ func protectBlocks(s string, extra []Delimiters) (string, func(string) string, e
 			return values[i]
 		})
 	}, nil
-}
-
-func impliedClose(open, next string) bool {
-	switch next {
-	case "tr":
-		return open == "td" || open == "tr" || open == "th"
-	case "td":
-		return open == "td" || open == "th" || open == "thead"
-	case "th", "li", "option":
-		return open == next
-	case "body":
-		return open == "head" || open == "link" || open == "script"
-	case "select", "input", "output", "button", "datalist", "textarea":
-		return strings.Contains(" input option optgroup select button datalist textarea ", " "+open+" ")
-	case "optgroup":
-		return open == "option" || open == "optgroup"
-	case "dd", "dt":
-		return open == "dd" || open == "dt"
-	case "rt", "rp":
-		return open == "rt" || open == "rp"
-	case "tbody", "tfoot":
-		return open == "thead" || open == "tbody"
-	case "table", "pre", "details", "dl", "fieldset", "figcaption", "figure", "hr", "main", "p", "div", "section", "article", "address", "aside", "blockquote", "footer", "form", "header", "nav", "ol", "ul", "h1", "h2", "h3", "h4", "h5", "h6":
-		return open == "p"
-	}
-	return false
 }

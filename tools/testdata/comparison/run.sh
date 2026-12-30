@@ -33,6 +33,11 @@ for seed in 7 100007 200007 300007; do
   node varied.cjs "$seed" 5000
 done | ./check 20000
 node varied.cjs 8978791 2000 | ./check 2000
+if [[ ${VARIED_HTML:-0} == 1 ]]; then
+  for seed in 777000111 778000114 779000117 780000120; do
+    node varied-html.cjs "$seed" 5000
+  done | ./check 20000
+fi
 if [[ ${BENCH:-0} == 1 ]]; then
   (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")
   node bench/bench.cjs

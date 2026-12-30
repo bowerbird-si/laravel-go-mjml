@@ -18,15 +18,16 @@ type Options struct {
 	EmptyAttrs, SlashVoid, ExpandXML, UTF8   bool
 }
 type token struct {
-	kind  html.NodeType
-	data  string
-	attrs []html.Attribute
-	slash bool
+	kind      html.NodeType
+	data      string
+	attrs     []html.Attribute
+	slash     bool
+	emitEmpty bool
 }
 
 const (
-	directive html.NodeType = 100
-	cdata     html.NodeType = 101
+	Directive html.NodeType = 100
+	CDATA     html.NodeType = 101
 )
 
 type scanner struct {
@@ -75,7 +76,9 @@ func (s *scanner) text(n int, decode bool) token {
 				if decoded == v[:end] {
 					decoded = beforeSequence(input[:end], len(s.base)+2)
 				}
-				_, s.input, _ = strings.Cut(input[end:], ">")
+				var closed bool
+				_, s.input, closed = strings.Cut(input[end:], ">")
+				s.pending = !closed
 				return token{kind: html.TextNode, data: decoded}
 			}
 			s.resumed = true
@@ -156,7 +159,7 @@ func (s *scanner) next() token {
 		s.pending = false
 		v := s.trailing
 		s.trailing = ""
-		return token{kind: html.TextNode, data: v}
+		return token{kind: html.TextNode, data: v, emitEmpty: true}
 	}
 	return token{}
 }
@@ -183,7 +186,7 @@ func (s *scanner) declaration() token {
 		data, rest, _ := strings.Cut(v[9:], "]]>")
 		s.input = rest
 		if s.XML || s.CDATA {
-			return token{kind: cdata, data: data}
+			return token{kind: CDATA, data: data}
 		}
 		return token{kind: html.CommentNode, data: "[CDATA[" + data + "]]"}
 	}
@@ -204,7 +207,7 @@ func (s *scanner) declaration() token {
 	if !ok {
 		return token{kind: html.TextNode, data: data}
 	}
-	return token{kind: directive, data: v[1:2] + data}
+	return token{kind: Directive, data: v[1:2] + data}
 }
 func (s *scanner) closeTag() token {
 	v := s.input
@@ -280,7 +283,7 @@ func (s *scanner) openTag() token {
 			}
 			if i == len(v) {
 				if s.Version == 7 {
-					return token{}
+					return token{kind: html.TextNode, emitEmpty: true}
 				}
 				return token{kind: html.TextNode, data: v[len(v)-1:]}
 			}

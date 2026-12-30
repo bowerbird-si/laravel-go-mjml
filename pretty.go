@@ -1,7 +1,10 @@
 // Adapted from js-beautify's HTML printer and tag stack. See NOTICE.
 package mjml
 
-import "strings"
+import (
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"strings"
+)
 
 func inlineTag(s string) bool {
 	return strings.Contains(s, "-") || strings.Contains(" a abbr area audio b bdi bdo br button canvas cite code data datalist del dfn em embed i iframe img input ins kbd keygen label map mark math meter noscript object output progress q ruby s samp select small span strong sub sup svg template textarea time u var video wbr text acronym big strike tt ", " "+s+" ")
@@ -156,7 +159,7 @@ func pretty(list []htmlPart, limit int) (string, error) {
 				if _, ok := pop("li", " ol ul menu "); ok {
 					newline = true
 				}
-			} else if parent == "p" && impliedClose("p", name) && (len(stack) < 2 || !strings.Contains(" a audio del ins map noscript video ", " "+stack[len(stack)-2].name+" ")) {
+			} else if parent == "p" && dom.ImpliedClose("p", name) && (len(stack) < 2 || !strings.Contains(" a audio del ins map noscript video ", " "+stack[len(stack)-2].name+" ")) {
 				pop("p", "")
 				newline = true
 			}

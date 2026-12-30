@@ -104,7 +104,7 @@ var attributeNames = map[string]string{
 	"zoomandpan":          "zoomAndPan",
 }
 
-func impliedClose(open, next string) bool {
+func ImpliedClose(open, next string) bool {
 	switch next {
 	case "tr":
 		return open == "td" || open == "tr" || open == "th"

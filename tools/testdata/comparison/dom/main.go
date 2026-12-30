@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"golang.org/x/net/html"
 	"os"
+	"slices"
 )
 
 func main() {
@@ -19,6 +21,7 @@ func main() {
 	for sc.Scan() {
 		var c struct {
 			Source, Want, Suite string
+			Tree                []string
 			O                   dom.Options
 		}
 		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
@@ -34,7 +37,10 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		if got != c.Want {
+		if c.Tree != nil && !slices.Equal(tree(root), c.Tree) {
+			bad++
+			out.Encode([]any{total, c.Suite, c.O, c.Source, tree(root), c.Tree})
+		} else if got != c.Want {
 			bad++
 			out.Encode([]any{total, c.Suite, c.O, c.Source, got, c.Want})
 		}
@@ -46,4 +52,33 @@ func main() {
 	if total == 0 || bad != 0 {
 		os.Exit(1)
 	}
+}
+
+func tree(root *html.Node) []string {
+	var fields []string
+	var walk func(*html.Node)
+	walk = func(parent *html.Node) {
+		for n := parent.FirstChild; n != nil; n = n.NextSibling {
+			switch n.Type {
+			case html.ElementNode:
+				fields = append(fields, "open", n.Data)
+				for _, a := range n.Attr {
+					fields = append(fields, a.Key, a.Val)
+				}
+				fields = append(fields, "")
+				walk(n)
+				fields = append(fields, "close")
+			case html.CommentNode:
+				fields = append(fields, "comment", n.Data)
+			case html.TextNode:
+				fields = append(fields, "text", n.Data)
+			case dom.Directive:
+				fields = append(fields, "directive", n.Data)
+			case dom.CDATA:
+				fields = append(fields, "cdata", n.Data)
+			}
+		}
+	}
+	walk(root)
+	return fields
 }

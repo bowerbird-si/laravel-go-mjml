@@ -2,6 +2,42 @@
 
 The reference is the [official compiler](https://github.com/mjmlio/mjml/tree/v5.4.1). The Go implementation covers the 31 components in its default preset. The results below describe the inputs we ran. Other inputs can expose differences.
 
+## HTML and XML trees
+
+Run `bash tools/testdata/comparison/dom/run.sh` from the module root. The script checks out pinned test sources, extracts literal inputs and options from the test files and asks the JavaScript libraries to parse and serialize each document. The Go comparison checks node types, nesting, names, ordered attribute pairs, text, comments, directives, CDATA and the serialized bytes. Set `GOLDEN=1` to refresh the 60 generated cases in the Go test suite.
+
+| Reference inputs | Exact | Differences |
+| --- | ---: | ---: |
+| htmlparser2 7.2.0, 9.1.0 and 10.1.0 | 289 | 0 |
+| domhandler 5.0.3 | 31 | 0 |
+| dom-serializer 2.0.0 | 56 | 0 |
+| entities 3.0.1, 4.5.0 and 7.0.1 in HTML and XML | 13,574 | 0 |
+| Generated fragments, 100,000 per parser version | 300,000 | 0 |
+
+Counts represent inputs and option combinations, including repeated inputs. They measure the tree and serialization operations used in MJML. The upstream test runners also exercise JavaScript APIs outside these operations.
+
+| Excluded assertions | Reason |
+| --- | --- |
+| htmlparser2 custom tokenizer, API exports, callback errors, event indices, parser reset and pause | The compiler consumes complete strings and returns a tree without event callbacks or source offsets. |
+| createDomStream, createDocumentStream, WritableStream chunk handling and fragmented Unicode | The document files run as complete strings. The Go API accepts UTF-8. |
+| FeedHandler RSS, Atom and RDF objects | The XML files run as XML trees. MJML does not extract feed metadata. |
+| domhandler snapshot formatting, clone methods, clone error, tagged TypeScript types and node indices | The comparison checks the original node tree. Go uses its own node types. |
+| entities streaming, decoder offsets, error callbacks and chunk boundaries | The tokenizer consumes the complete input. |
+| entities standalone encoder aliases, HTML5 named output and strict HTML decoder API | The comparison exercises the encodings and decoding modes used by the parser and serializer. |
+| entities 4 and 7 lone surrogate in encodeHTML | An isolated UTF-16 surrogate cannot be represented in UTF-8. |
+
+## Second HTML vocabulary
+
+Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in inline CSS and formatted output.
+
+| Output | Valid, exact / total | Other, exact / total |
+| --- | ---: | ---: |
+| Default | 2,481 / 2,504 | 4,139 / 4,164 |
+| Beautify | 1,362 / 2,395 | 2,703 / 4,273 |
+| Minify | 1,041 / 1,520 | 4,576 / 5,144 |
+
+Overall 16,302 of 20,000 matched. The remaining 3,698 cases include 3,697 HTML differences and three failure differences. Two cases differed in both. All ordered diagnostics matched.
+
 ## Varied inputs
 
 An independent generator combines several attributes per component with random CSS rules, layout widths, nested HTML and malformed tags. Its first 600 cases exposed 288 differences in the previous implementation. Default output matched 152 of 200, beautified output matched 56 of 200 and minified output matched 104 of 200. These inputs are separate from the two fixed corpora below. Success on those corpora does not imply equivalence on arbitrary templates.
