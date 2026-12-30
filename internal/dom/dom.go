@@ -45,6 +45,9 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 		t := scan.next()
 		if t.kind == html.TextNode && (!t.emitEmpty || t.data != "" || text.Len() > 0) {
 			text.WriteString(t.data)
+			if o.SeparateRootText && parent == root {
+				flush()
+			}
 			continue
 		}
 		if t.kind == html.ErrorNode {

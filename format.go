@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/htmlnano"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -121,91 +122,28 @@ func (o Options) format(s string) (string, error) {
 			pre, s = s[:i], s[i:]
 		}
 	}
-	list, err := parts(s, o.Limits.htmlDepth(), o.Minify, false)
-	if err != nil {
-		return "", err
-	}
 	if !o.Minify {
+		list, err := parts(s, o.Limits.htmlDepth(), false, false)
+		if err != nil {
+			return "", err
+		}
 		formatted, err := pretty(list, o.Limits.MaxOutput)
 		if err != nil {
 			return "", err
 		}
 		return restore(pre + formatted), nil
 	}
-	var b strings.Builder
-	previousSpace := false
-	body, style, preformatted := !strings.Contains(s, "<html"), false, false
 	opts := o.MinifyOptions
-	for _, p := range list {
-		n := p.node
-		if n == nil {
-			v := p.raw
-			switch {
-			case strings.HasPrefix(v, "<!--"):
-				if (opts.RemoveComments || o.DropComments) && !strings.HasPrefix(v, "<!--[") && !strings.HasPrefix(v, "<!--<!") {
-					previousSpace = false
-					continue
-				}
-			case style:
-				if enabled(opts.MinifyCSS) {
-					v, err = minifyCSS(v, false)
-					if err != nil {
-						return "", err
-					}
-				}
-			case enabled(opts.CollapseWhitespace) && !preformatted:
-				v = ws.ReplaceAllString(v, " ")
-				if previousSpace && !opts.RemoveComments {
-					v = strings.TrimPrefix(v, " ")
-				}
-				if !body {
-					v = strings.TrimSpace(v)
-				}
-			}
-			b.WriteString(v)
-			if v != "" {
-				previousSpace = strings.HasSuffix(v, " ")
-			}
-			continue
-		}
-		previousSpace = false
-		switch n.Data {
-		case "body":
-			body = !p.closing || !strings.Contains(s, "<html")
-		case "style":
-			style = !p.closing
-		case "pre", "textarea":
-			preformatted = !p.closing
-		}
-		if p.closing {
-			b.WriteString(p.raw)
-			continue
-		}
-		attrs := n.Attr[:0]
-		for _, a := range n.Attr {
-			if a.Key == "style" && enabled(opts.MinifyCSS) {
-				a.Val, err = minifyCSS(strings.ReplaceAll(a.Val, "&quot;", `"`), true)
-				if err != nil {
-					return "", err
-				}
-			}
-			if a.Key == "checked" || a.Key == "disabled" || a.Key == "selected" || a.Key == "readonly" {
-				a.Val = ""
-			}
-			if a.Key == "class" || a.Key == "rel" || a.Key == "ping" {
-				values := strings.Fields(a.Val)
-				slices.SortStableFunc(values, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
-				a.Val = strings.Join(slices.Compact(values), " ")
-			}
-			if a.Val == "" && enabled(opts.RemoveEmptyAttributes) && strings.Contains(" class style id title lang dir rel src ", " "+a.Key+" ") {
-				continue
-			}
-			attrs = append(attrs, a)
-		}
-		n.Attr = attrs
-		b.WriteString(tagText(n, false, false))
+	result, err := htmlnano.Minify(s, htmlnano.Options{
+		CSS: enabled(opts.MinifyCSS), Drop: o.DropComments || opts.RemoveComments,
+		Whitespace: enabled(opts.CollapseWhitespace), Empty: enabled(opts.RemoveEmptyAttributes),
+	}, o.Limits.htmlDepth(), o.Limits.MaxOutput)
+	if errors.Is(err, dom.ErrLimit) {
+		return "", ErrLimit
 	}
-	result := b.String()
+	if err != nil {
+		return "", err
+	}
 	if len(saved) > 0 {
 		re := regexp.MustCompile(prefix + `(\d+)END`)
 		result = re.ReplaceAllStringFunc(result, func(token string) string {
@@ -360,7 +298,14 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 				if strings.HasPrefix(strings.TrimSpace(after), ":") {
 					// A property name and its following value are restored as a pair.
 				} else if strings.Contains(before[strings.LastIndexAny(before, ";{")+1:], ":") {
-					if inline && !o.Minify && !strings.Contains(before, "url(") && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
+					// MJML protects a standalone value immediately following
+                    // the colon. Nested expressions stay in CSS functions.
+                    if !strings.HasSuffix(strings.TrimSpace(before),":") {
+                        b.WriteString(token)
+                        last=pos[1]
+                        continue
+                    }
+                    if inline && !o.Minify && !strings.Contains(before, "url(") && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
 						token += " "
 					}
 				} else {

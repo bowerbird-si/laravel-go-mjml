@@ -60,3 +60,25 @@ func (s *Sheet) String() string {
 	body(s.root)
 	return htmlSyntax.ReplaceAllString(out.String(), `\3c $1`)
 }
+
+// FilterRules drops style rules unused by a containing SVG document.
+func (s *Sheet) FilterRules(keep func(string) bool) {
+	var visit func(*node)
+	visit = func(parent *node) {
+		list := parent.children[:0]
+		for _, n := range parent.children {
+			if n.kind == 'r' && !keep(n.name) {
+				continue
+			}
+			if n.block && n.kind == at {
+				visit(n)
+				if len(n.children) == 0 {
+					continue
+				}
+			}
+			list = append(list, n)
+		}
+		parent.children = list
+	}
+	visit(s.root)
+}

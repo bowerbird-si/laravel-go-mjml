@@ -320,7 +320,7 @@ func num(v float64) string {
 }
 func px(v float64) string { return num(v) + "px" }
 
-var decimal = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)`)
+var decimal = regexp.MustCompile(`^[+-]?(?:(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?|Infinity)`)
 var integer = regexp.MustCompile(`^[+-]?\d+`)
 var border = regexp.MustCompile(`(?:^| )(\d+)`)
 

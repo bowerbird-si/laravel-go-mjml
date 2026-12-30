@@ -12,6 +12,8 @@ import (
 
 // Options describes the parser and serializer settings chosen by the MJML pipeline.
 type Options struct {
+	// SeparateRootText retains individual tokenizer events for PostHTML.
+	SeparateRootText                         bool
 	Version                                  int
 	XML, Decode, CDATA, SelfClosing          bool
 	KeepTags, KeepAttrs, FoldTags, FoldAttrs bool
