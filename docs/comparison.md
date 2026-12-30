@@ -2,6 +2,12 @@
 
 The reference is the [official compiler](https://github.com/mjmlio/mjml/tree/v5.4.1). The Go implementation covers the 31 components in its default preset. The results below describe the inputs we ran. Other inputs can expose differences.
 
+## Varied inputs
+
+An independent generator combines several attributes per component with random CSS rules, layout widths, nested HTML and malformed tags. Its first 600 cases exposed 288 differences in the previous implementation. Default output matched 152 of 200, beautified output matched 56 of 200 and minified output matched 104 of 200. These inputs are separate from the two fixed corpora below. Success on those corpora does not imply equivalence on arbitrary templates.
+
+The comparison command also runs `varied.cjs` with seeds 7, 100007, 200007 and 300007. Each batch contains 5,000 inputs, rotating between default, beautified and minified output. The reference generator fixes the first 500 random draws in each call. Later draws use the runtime random source so that helpers can obtain distinct identifiers.
+
 ## Validation corpus
 
 From the repository root, run `bash tools/testdata/comparison/run.sh` with Go, Node.js, npm, Git and GNU sed. It installs the reference in a temporary directory, verifies the source revision, runs the suites and checks the generated documents. It exits unsuccessfully on a difference or an unexpected count. CI runs the Go tests, checked-in reference fixtures and fuzz seeds. The full Node comparison is a separate development check.

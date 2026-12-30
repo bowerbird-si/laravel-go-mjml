@@ -27,6 +27,10 @@ node options.cjs | ./check 16
 node coverage.cjs > components.toml
 diff -u <(sed -n '/^# Component inventory/,$p' "$root/design/parity.toml" | tail -n +2) components.toml
 node all.cjs | ./all
+# Combine seeds so a difference in the first batch does not hide later batches.
+for seed in 7 100007 200007 300007; do
+  node varied.cjs "$seed" 5000
+done | ./check 20000
 if [[ ${BENCH:-0} == 1 ]]; then
   (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")
   node bench/bench.cjs
