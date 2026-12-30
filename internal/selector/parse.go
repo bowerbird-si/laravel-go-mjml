@@ -255,8 +255,8 @@ func Parse(s string, xml bool) (Group, error) {
 	p := parser{s: s, xml: xml}
 	g, err := p.group()
 	if p.i != len(s) {
-		//lint:ignore ST1005 Keep css-what diagnostics for MJML selectors.
 		if p.i == 0 {
+			//lint:ignore ST1005 Keep css-what diagnostics for MJML selectors.
 			return nil, errors.New("Empty sub-selector")
 		}
 		return nil, errors.New("Unmatched selector: " + s[p.i:])

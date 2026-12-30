@@ -54,7 +54,7 @@ The root package is framework-free. Import the [Laravel adapter](docs/mail.md) f
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-41 tests · 3 fuzz targets (counted by `kit readme`)
+45 tests · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
