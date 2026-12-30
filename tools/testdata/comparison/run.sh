@@ -32,6 +32,7 @@ node all.cjs | ./all
 for seed in 7 100007 200007 300007; do
   node varied.cjs "$seed" 5000
 done | ./check 20000
+node varied.cjs 8978791 2000 | ./check 2000
 if [[ ${BENCH:-0} == 1 ]]; then
   (cd "$root" && go run "$work/bench/bench.go" "$work/bench/sample.mjml")
   node bench/bench.cjs

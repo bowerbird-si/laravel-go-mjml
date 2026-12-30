@@ -15,20 +15,35 @@ const css = [
   '.d{margin:0} p:first-child{margin:2px}',
   'li + li{padding:1px} [data-k="v"]{display:none!important}',
 ]
-async function main(){
-  let i=0
-  for (const html of markup) for(const rule of css) {
-    const source = `<mjml><mj-head><mj-style>@import url("x.css");/* c */p.a{}p.b{color : red}</mj-style><mj-style inline="inline">${rule}</mj-style><mj-html-attributes><mj-selector path="p"><mj-html-attribute name="data-id">1</mj-html-attribute></mj-selector></mj-html-attributes></mj-head><mj-body><mj-section><mj-column><mj-text>${html}</mj-text></mj-column></mj-section></mj-body></mjml>`
-    for(const mode of ['default','beautify','minify']){
-      const options = {keepComments:true,[mode]:true}
-      let result
-      try {
-        const {html,errors}=await compile(source,options)
-        result={html,errors:errors.map(({line,tagName,message})=>({line,tagName,message}))}
-      }catch(e){result={error:e.message}}
-      if(!process.stdout.write(JSON.stringify({i,source,mode,options,...result})+'\n')) await once(process.stdout,'drain')
+async function main() {
+  let i = 0
+  for (const html of markup)
+    for (const rule of css) {
+      const source = `<mjml><mj-head><mj-style>@import url("x.css");/* c */p.a{}p.b{color : red}</mj-style><mj-style inline="inline">${rule}</mj-style><mj-html-attributes><mj-selector path="p"><mj-html-attribute name="data-id">1</mj-html-attribute></mj-selector></mj-html-attributes></mj-head><mj-body><mj-section><mj-column><mj-text>${html}</mj-text></mj-column></mj-section></mj-body></mjml>`
+      for (const mode of ['default', 'beautify', 'minify']) {
+        const options = { keepComments: true, [mode]: true }
+        let result
+        try {
+          const { html, errors } = await compile(source, options)
+          result = {
+            html,
+            errors: errors.map(({ line, tagName, message }) => ({
+              line,
+              tagName,
+              message,
+            })),
+          }
+        } catch (e) {
+          result = { error: e.message }
+        }
+        if (
+          !process.stdout.write(
+            JSON.stringify({ i, source, mode, options, ...result }) + '\n',
+          )
+        )
+          await once(process.stdout, 'drain')
+      }
+      i++
     }
-    i++
-  }
 }
 main()

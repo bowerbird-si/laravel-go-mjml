@@ -18,6 +18,8 @@ The current implementation matched all 20,000 comparisons. In this generator "va
 
 All 1,152 internal JavaScript TypeErrors matched as error strings. For example, a matched inline rule with a bare property followed by a semicolon can cause Juice to read `indexOf` on an undefined property name. The same bare word at the closing brace is discarded. The comparison counts a matching failure separately from rendered HTML.
 
+A fifth seed (8978791) matched 2,000 of 2,000 further inputs, including 108 TypeErrors. The separate `interactions.cjs` grid crossed five inline style sheets with five HTML fragments in all three modes. All 75 comparisons matched, including three TypeErrors. Rebuild the 15 CI cases from the comparison directory with the reference installed by piping `node interactions.cjs` into `node golden.cjs --interactions` and saving the result to `testdata/interactions.json` at the module root.
+
 ## Validation corpus
 
 From the repository root, run `bash tools/testdata/comparison/run.sh` with Go, Node.js, npm, Git and GNU sed. It installs the reference in a temporary directory, verifies the source revision, runs the suites and checks the generated documents. It exits unsuccessfully on a difference or an unexpected count. CI runs the Go tests, checked-in reference fixtures and fuzz seeds. The full Node comparison is a separate development check.
