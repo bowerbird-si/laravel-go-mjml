@@ -299,13 +299,13 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 					// A property name and its following value are restored as a pair.
 				} else if strings.Contains(before[strings.LastIndexAny(before, ";{")+1:], ":") {
 					// MJML protects a standalone value immediately following
-                    // the colon. Nested expressions stay in CSS functions.
-                    if !strings.HasSuffix(strings.TrimSpace(before),":") {
-                        b.WriteString(token)
-                        last=pos[1]
-                        continue
-                    }
-                    if inline && !o.Minify && !strings.Contains(before, "url(") && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
+					// the colon. Nested expressions stay in CSS functions.
+					if !strings.HasSuffix(strings.TrimSpace(before), ":") {
+						b.WriteString(token)
+						last = pos[1]
+						continue
+					}
+					if inline && !o.Minify && !strings.Contains(before, "url(") && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
 						token += " "
 					}
 				} else {
