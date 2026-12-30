@@ -26,11 +26,13 @@ type Component struct {
 
 // Node records one parsed element. Order preserves source attribute order.
 type Node struct {
-	Tag, Content, File string
-	Line               int
-	Attributes         Attributes
-	Order              []string
-	Children           []*Node
+	Tag        string     `json:"tagName"`
+	Content    string     `json:"content,omitempty"`
+	File       string     `json:"file,omitempty"`
+	Line       int        `json:"line,omitempty"`
+	Attributes Attributes `json:"attributes"`
+	Order      []string   `json:"order,omitempty"`
+	Children   []*Node    `json:"children,omitempty"`
 }
 
 func (n *Node) child(tag string) *Node {

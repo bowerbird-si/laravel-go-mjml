@@ -162,3 +162,24 @@ func TestInlineExpressions(t *testing.T) {
 		t.Fatal(err, r.HTML)
 	}
 }
+
+func TestTreeInput(t *testing.T) {
+	src := `<mjml><mj-body><mj-raw>Welcome</mj-raw></mj-body></mjml>`
+	want, err := Compile(src, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var root Node
+	err = json.Unmarshal([]byte(`{"tagName":"mjml","children":[{"tagName":"mj-body","children":[{"tagName":"mj-raw","content":"Welcome"}]}]}`), &root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := CompileTree(&root, Options{})
+	if err != nil || got.HTML != want.HTML {
+		t.Fatal(err)
+	}
+	root.Children = append(root.Children, &root)
+	if _, err := CompileTree(&root, Options{}); err == nil {
+		t.Fatal("cycle")
+	}
+}

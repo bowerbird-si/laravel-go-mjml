@@ -189,6 +189,11 @@ func Compile(source string, o Options) (Result, error) {
 	if err != nil {
 		return res, err
 	}
+	return renderDocument(root, res, o)
+}
+
+func renderDocument(root *Node, res Result, o Options) (Result, error) {
+	var err error
 	o.Limits = o.Limits.defaults()
 	r := &renderer{Options: o, bp: "480px", lang: cmp.Or(root.Attributes["lang"], "und"), dir: cmp.Or(root.Attributes["dir"], "auto"), desktop: root.Attributes["owa"] == "desktop", defaults: map[string]Attributes{}, classes: map[string]Attributes{}, inherited: map[string]map[string]Attributes{}}
 	r.work = max(1<<20, min(o.Limits.MaxOutput, 1<<29)*3)
