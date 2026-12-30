@@ -41,6 +41,9 @@ if [[ ${VARIED_HTML:-0} == 1 ]]; then
     node varied-html.cjs "$seed" 5000
   done | node beautify/scripts.cjs | ./check 20000
 fi
+if [[ ${MIXED_MAIL:-0} == 1 ]]; then
+  node observatory.cjs "$root/internal/htmlnano/svgo.json" | ./check 20000
+fi
 if [[ ${SEMANTIC:-0} == 1 ]]; then
   for seed in 903017 913019 923021 933023; do
     node semantic.cjs "$seed" 5000

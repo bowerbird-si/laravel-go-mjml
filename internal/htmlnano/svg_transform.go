@@ -203,6 +203,7 @@ func simplifyTransform(n *html.Node, k string) {
 	}
 	m, ok := transform(v)
 	if !ok {
+		del(n, k)
 		return
 	}
 	precision, angle := 5, 3

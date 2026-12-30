@@ -25,9 +25,6 @@ func inheritedNS(n *html.Node, ns string) string {
 		if v := attr(n, "xmlns:"+ns); v != "" {
 			return v
 		}
-		if n.Data == "svg" {
-			break
-		}
 	}
 	return ""
 }

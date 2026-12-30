@@ -228,6 +228,9 @@ func hidden(n *html.Node) bool {
 	case "metadata":
 		return true
 	case "path":
+		if hasEvent(n) {
+			return false
+		}
 		d := strings.TrimSpace(attr(n, "d"))
 		count := len(parsePath(d))
 		return count == 0 || count == 1 && !has(n, "marker-start") && !has(n, "marker-end")
