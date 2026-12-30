@@ -6,6 +6,13 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Fixed
+
+- Declare the BSD-2-Clause licence of the adapted selector and entity code next to MIT, and ship its
+  text in `LICENSES/`. The copyright notice was already in `NOTICE`.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

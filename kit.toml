@@ -10,6 +10,7 @@ name = "laravel-go-mjml"
 slug = "go-mjml"
 language = "go"
 kind = "original"
+license = "MIT AND BSD-2-Clause"
 description = "Render MJML email layouts in Go."
 status = "alpha"
 laravel = true
