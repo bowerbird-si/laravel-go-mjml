@@ -3,8 +3,6 @@
 package htmlnano
 
 import (
-	"bytes"
-	"encoding/json"
 	"regexp"
 	"strings"
 
@@ -184,10 +182,22 @@ func minify(src string, o Options, depth, limit int, nested bool) (string, error
 		attrs(n, o.Empty)
 		mime, _, _ := strings.Cut(attr(n, "type"), ";")
 		mime = strings.ToLower(jswhite.Trim(mime))
-		if (strings.HasSuffix(mime, "/json") || strings.HasSuffix(mime, "+json")) && !has(n, "integrity") && n.FirstChild != nil && n.FirstChild == n.LastChild && n.FirstChild.Type == html.TextNode {
-			var b bytes.Buffer
-			if json.Compact(&b, []byte(n.FirstChild.Data)) == nil {
-				n.FirstChild.Data = b.String()
+		if (strings.HasSuffix(mime, "/json") || strings.HasSuffix(mime, "+json")) && !has(n, "integrity") && n.FirstChild != nil {
+			var text strings.Builder
+			for child := n.FirstChild; child != nil; child = child.NextSibling {
+				if child.Type != html.TextNode && child.Type != html.CommentNode {
+					text.Reset()
+					break
+				}
+				if child.Type == html.CommentNode && removeComment(child.Data) {
+					continue
+				}
+				text.WriteString(child.Data)
+			}
+			if text.Len() > 0 {
+				if v := minifyJSON(text.String()); v != "" {
+					setText(n, v)
+				}
 			}
 		}
 	}

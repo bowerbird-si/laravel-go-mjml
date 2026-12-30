@@ -47,3 +47,15 @@ func checkMinify(t *testing.T, path string) {
 		t.Fatal("empty fixture file")
 	}
 }
+
+func TestJSONValues(t *testing.T) {
+	for input, want := range map[string]string{
+		`{"b":0,"42":true,"1":-0,"a":1e9,"b":[{"x":0,"x":1}]}`: `{"1":0,"42":true,"b":[{"x":1}],"a":1000000000}`,
+		`[1e-7,1e-6,1e309,"\u00e9","<>&"]`:                     `[1e-7,0.000001,null,"é","<>&"]`,
+		`{ "bad": }`:                                           "",
+	} {
+		if got := minifyJSON(input); got != want {
+			t.Errorf("%s: got %s, want %s", input, got, want)
+		}
+	}
+}
