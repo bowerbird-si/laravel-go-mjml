@@ -4,7 +4,7 @@ package mjml
 import (
 	"errors"
 	"fmt"
-	"golang.org/x/net/html"
+
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,6 +28,7 @@ var cssPunctuation = regexp.MustCompile(`\s*([{};])\s*`)
 var emptyDeclaration = regexp.MustCompile(`(^|;)[a-zA-Z-]+:(;|$)`)
 var cssImportant = regexp.MustCompile(`\s*!important`)
 var mediaCondition = regexp.MustCompile(`\([^()]*\)`)
+var cssComma = regexp.MustCompile(`,\s*`)
 var cssColon = regexp.MustCompile(`:\s+`)
 var ws = regexp.MustCompile(`\s+`)
 
@@ -92,7 +93,9 @@ func (o Options) checkTemplate(s string) error {
 }
 func compactCSS(s string, inline bool) string {
 	s = strings.TrimSpace(cssComment.ReplaceAllString(s, ""))
-	s = cssPunctuation.ReplaceAllString(s, "$1")
+	if !inline {
+		s = cssPunctuation.ReplaceAllString(s, "$1")
+	}
 	if !inline && strings.Contains(s, "(") {
 		var out strings.Builder
 		last := 0
@@ -110,11 +113,21 @@ func compactCSS(s string, inline bool) string {
 	s = strings.ReplaceAll(s, ";}", "}")
 	s = strings.ReplaceAll(s, "@goodbye{@gmail}", "")
 	s = strings.ReplaceAll(s, ", sans-serif", ",sans-serif")
+	if !inline {
+		trailing := strings.HasSuffix(s, ";")
+		s = compactRules(s)
+		if !trailing {
+			s = strings.TrimSuffix(s, ";")
+		}
+	}
 	if inline {
 		s = ws.ReplaceAllString(s, " ")
+		s = strings.ReplaceAll(s, "; ", ";")
 		s = strings.ReplaceAll(s, " / ", " /")
 		s = emptyDeclaration.ReplaceAllString(s, "$1")
-		s = strings.TrimSuffix(s, ";")
+		s = emptyDeclaration.ReplaceAllString(s, "$1")
+		s = strings.TrimRight(s, ";")
+		s = strings.ReplaceAll(s, " :", ":")
 		s = strings.ReplaceAll(s, ", ", ",")
 	}
 	return s
@@ -213,14 +226,17 @@ func (o Options) format(s string) (string, error) {
 		attrs := n.Attr[:0]
 		for _, a := range n.Attr {
 			if a.Key == "style" && enabled(opts.MinifyCSS) {
-				a.Val = compactCSS(a.Val, true)
+				if err := declarationError("a{" + strings.ReplaceAll(a.Val, "&quot;", `"`) + "}"); err != nil {
+					return "", err
+				}
+				a.Val = compactCSS(strings.ReplaceAll(a.Val, "&quot;", `"`), true)
 			}
 			if a.Key == "checked" || a.Key == "disabled" || a.Key == "selected" || a.Key == "readonly" {
 				a.Val = ""
 			}
 			if a.Key == "class" || a.Key == "rel" || a.Key == "ping" {
 				values := strings.Fields(a.Val)
-				slices.Sort(values)
+				slices.SortStableFunc(values, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
 				a.Val = strings.Join(slices.Compact(values), " ")
 			}
 			if a.Val == "" && enabled(opts.RemoveEmptyAttributes) && strings.Contains(" class style id title lang dir rel src ", " "+a.Key+" ") {
@@ -275,11 +291,25 @@ func prettyCSS(s string, depth int) string {
 		}
 		item := strings.TrimSpace(s[start:i])
 		start = i + 1
+		if (item != "" || c == '{') && strings.HasSuffix(b.String(), "}") {
+			b.WriteByte('\n')
+		}
+		if strings.HasPrefix(item, "/*") && strings.HasSuffix(b.String(), ";") && c == '{' && !strings.Contains(item, "@media") && !strings.Contains(item, "@supports") {
+			b.WriteByte('\n')
+		}
+		for strings.HasPrefix(item, "/*") {
+			end := strings.Index(item, "*/")
+			if end < 0 {
+				break
+			}
+			line(item[:end+2])
+			item = strings.TrimSpace(item[end+2:])
+		}
 		if c == '{' {
-			if b.Len() > 0 && strings.HasSuffix(b.String(), "}") {
+			selectors := cssSplit(item, ',')
+			if strings.HasSuffix(b.String(), ";") && !strings.HasPrefix(item, "@media") && !strings.HasPrefix(item, "@supports") || len(selectors) > 1 && strings.HasSuffix(b.String(), "{") {
 				b.WriteByte('\n')
 			}
-			selectors := cssSplit(item, ',')
 			for i := range selectors {
 				selectors[i] = cssCombinator.ReplaceAllString(strings.TrimSpace(selectors[i]), "$1")
 			}
@@ -299,136 +329,37 @@ func prettyCSS(s string, depth int) string {
 				if strings.Contains(v[:len(v)-len(strings.TrimLeft(v, " \t\n\r"))], "\n") {
 					sep = ":\n" + strings.Repeat("  ", depth+1)
 				}
-				item = k + sep + strings.TrimSpace(v)
+				item = strings.TrimSpace(k) + sep + strings.TrimSpace(v)
 			}
-			line(cssImportant.ReplaceAllString(item, " !important"))
+			if !strings.HasPrefix(item, "@") {
+				item = cssComma.ReplaceAllString(item, ", ")
+			}
+			line(strings.TrimSpace(cssImportant.ReplaceAllString(item, " !important")))
 		}
 		if c == '}' {
 			depth = max(0, depth-1)
-			line("}")
+			if strings.HasSuffix(b.String(), "{") {
+				b.WriteByte('}')
+			} else {
+				line("}")
+			}
 		}
 	}
 	if v := strings.TrimSpace(s[start:]); v != "" {
-		line(v)
-	}
-	return b.String()
-}
-
-func pretty(list []htmlPart) string {
-	var b strings.Builder
-	depth := 0
-	type opening struct{ depth, line int }
-	opened := map[*html.Node]opening{}
-	lines := 0
-	line := func(s string) {
-		lines++
-		if b.Len() > 0 {
+		if strings.HasSuffix(b.String(), "}") {
 			b.WriteByte('\n')
 		}
-		b.WriteString(strings.Repeat("  ", depth) + s)
-	}
-	style, inline := false, false
-	for i, p := range list {
-		n := p.node
-		if n == nil {
-			v := strings.TrimSpace(p.raw)
-			if v == "" {
-				if !strings.Contains(p.raw, "\n") && i > 0 && i+1 < len(list) && list[i-1].closing && inlineTag(list[i-1].node.Data) && list[i+1].node != nil && (list[i+1].closing && inlineTag(list[i+1].node.Data) || list[i+1].node.Data == "br") {
-					b.WriteByte(' ')
-					inline = true
-				}
-				continue
+		for strings.HasPrefix(v, "/*") {
+			end := strings.Index(v, "*/")
+			if end < 0 {
+				break
 			}
-			if style {
-				b.WriteString(prettyCSS(v, depth))
-				continue
-			}
-			if strings.HasPrefix(v, "<!--") && i > 0 && list[i-1].node != nil && !list[i-1].closing && !list[i-1].self {
-				b.WriteString(v)
-				inline = true
-				continue
-			}
-			if strings.HasPrefix(v, "<!") && i > 0 && (list[i-1].self || list[i-1].closing) && strings.HasPrefix(v, "<!--<!") {
-				b.WriteString(v)
-				inline = false
-				continue
-			}
-			if strings.HasPrefix(v, "</") {
-				line(v)
-				inline = false
-				continue
-			}
-			if strings.HasPrefix(v, "<!") {
-				if i > 0 && list[i-1].closing && inlineTag(list[i-1].node.Data) {
-					b.WriteString(v)
-					inline = false
-					continue
-				}
-				if i > 0 && list[i-1].node == nil && !strings.HasSuffix(list[i-1].raw, "\n") && (inline || strings.HasPrefix(list[i-1].raw, "<!--")) {
-					b.WriteString(v)
-				} else {
-					line(v)
-				}
-				inline = strings.HasSuffix(v, "<!-->") && i+1 < len(list) && list[i+1].node != nil && list[i+1].node.Data == "input"
-				continue
-			}
-			text := ws.ReplaceAllString(p.raw, " ")
-			if (lines > 0 && i+1 < len(list) && list[i+1].node != nil && ((list[i+1].closing && !inlineTag(list[i+1].node.Data) && lines > opened[list[i+1].node].line) || list[i+1].node.Data == "br" && i > 0 && list[i-1].node != nil && list[i-1].node.Data == "strong" && !list[i-1].closing)) && strings.HasSuffix(strings.TrimRight(p.raw, " \t"), "\n") {
-				text = strings.TrimRight(text, " ")
-				inline = false
-			} else {
-				inline = true
-			}
-			b.WriteString(text)
-			continue
+			line(v[:end+2])
+			v = strings.TrimSpace(v[end+2:])
 		}
-		if n.Data == "style" {
-			style = !p.closing
+		if v != "" {
+			line(v)
 		}
-		if p.closing {
-			p.raw = "</" + n.Data + ">"
-			start := opened[n]
-			delete(opened, n)
-			depth = start.depth
-			if lines > start.line && !inlineTag(n.Data) && !(n.FirstChild != nil && n.FirstChild == n.LastChild && inlineTag(n.FirstChild.Data)) {
-				inline = false
-			}
-			if n.LastChild != nil && n.LastChild.Data == "p" && i > 0 && list[i-1].node == nil {
-				inline = false
-			}
-			if n.Data == "html" {
-				b.WriteByte('\n')
-			}
-			if inline || i > 0 && list[i-1].node == n {
-				b.WriteString(p.raw)
-			} else {
-				line(p.raw)
-			}
-			inline = inlineTag(n.Data) && i+1 < len(list) && list[i+1].node != nil && list[i+1].closing && list[i+1].node == n.Parent
-			continue
-		}
-		if n.Data == "head" || n.Data == "body" {
-			b.WriteByte('\n')
-		}
-		tag := tagText(n, false, strings.Contains(p.raw, `=""`))
-		if strings.Contains(p.raw, "{%") {
-			tag = p.raw
-		}
-		if p.self && strings.HasSuffix(p.raw, "/>") {
-			tag = strings.TrimSuffix(tag, ">") + " />"
-		}
-		if inline || (inlineTag(n.Data) || n.Data == "input" || n.Data == "img" || n.Data == "br") && i > 0 && list[i-1].node != nil && (!list[i-1].closing || inlineTag(list[i-1].node.Data)) {
-			b.WriteString(tag)
-		} else {
-			line(tag)
-		}
-		if !p.self {
-			opened[n] = opening{depth, lines}
-		}
-		if !p.self && n.Data != "html" {
-			depth++
-		}
-		inline = p.self && (n.Data == "br" || n.Data == "img" || n.Data == "input") && i+1 < len(list) && list[i+1].node != nil && (list[i+1].closing || list[i+1].node.Data != "div")
 	}
 	return b.String()
 }
@@ -468,7 +399,7 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 				if strings.HasPrefix(strings.TrimSpace(after), ":") {
 					// A property name and its following value are restored as a pair.
 				} else if strings.Contains(before[strings.LastIndexAny(before, ";{")+1:], ":") {
-					if inline && !o.Minify && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
+					if inline && !o.Minify && !strings.Contains(before, "url(") && strings.TrimSpace(before) != ":" && !strings.Contains(before[strings.LastIndex(before, ";")+1:], prefix) {
 						token += " "
 					}
 				} else {
@@ -509,8 +440,4 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 			return tokens[i]
 		})
 	}, nil
-}
-
-func inlineTag(s string) bool {
-	return strings.Contains(" span b a strong em i small u code label ", " "+s+" ")
 }

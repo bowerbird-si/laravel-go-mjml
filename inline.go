@@ -60,7 +60,7 @@ func parts(s string, limit int, repair bool, xml bool) ([]htmlPart, error) {
 			}
 			parent.AppendChild(n)
 			p.node = n
-			p.self = kind == html.SelfClosingTagToken && (!repair || xml) || void[n.Data]
+			p.self = kind == html.SelfClosingTagToken && (!repair || xml) || !xml && void[n.Data]
 			if !p.self {
 				parent = n
 				depth++
@@ -89,9 +89,20 @@ func parts(s string, limit int, repair bool, xml bool) ([]htmlPart, error) {
 					break
 				}
 			}
+			if repair && !xml && p.node == nil && (string(name) == "p" || string(name) == "br") {
+				n := &html.Node{Type: html.ElementNode, Data: string(name)}
+				parent.AppendChild(n)
+				list = append(list, htmlPart{node: n, raw: "<" + n.Data + ">", self: n.Data == "br"})
+				if n.Data == "p" {
+					p.node = n
+					p.closing = true
+				}
+			}
 			if repair && p.node == nil {
 				continue
 			}
+		case html.CommentToken:
+			parent.AppendChild(&html.Node{Type: html.CommentNode, Data: raw})
 		case html.TextToken:
 			parent.AppendChild(&html.Node{Type: html.TextNode, Data: raw})
 		}
@@ -134,6 +145,7 @@ func tagText(n *html.Node, empty, xml bool) string {
 }
 
 type rule struct {
+	pseudo       bool
 	selector     cascadia.Sel
 	declarations string
 	attrs        []html.Attribute
@@ -221,12 +233,14 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 	var list []declaration
 	index := map[string]int{}
 	sequence := 0
+	var chains = map[string][]declaration{}
 	add := func(css string, priority int, spec cascadia.Specificity) {
+		start := sequence
 		for _, item := range cssSplit(css, ';') {
 			k, v, ok := strings.Cut(item, ":")
 			k = strings.TrimSpace(k)
 			v = strings.TrimSpace(v)
-			if !ok || k == "" || k == "content" {
+			if !ok || k == "" || v == "" || k == "content" {
 				continue
 			}
 			sequence++
@@ -239,6 +253,11 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 			}
 			if i, ok := index[k]; ok {
 				if compareDeclarations(d, list[i]) >= 0 {
+					if list[i].order > start {
+						chains[k] = append(chains[k], list[i])
+					} else {
+						delete(chains, k)
+					}
 					list[i] = d
 				}
 			} else {
@@ -253,9 +272,19 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 		}
 	}
 	for _, m := range matches {
-		add(m.declarations, 0, m.selector.Specificity())
+		spec := m.selector.Specificity()
+		// Juice counts structural pseudo-classes with tag names.
+		for _, name := range []string{":first-child", ":last-child", ":only-child", ":nth-child(", ":nth-last-child(", ":first-of-type", ":last-of-type", ":nth-of-type(", ":nth-last-of-type(", ":empty"} {
+			count := min(spec[1], strings.Count(m.selector.String(), name))
+			spec[1] -= count
+			spec[2] += count
+		}
+		add(m.declarations, 0, spec)
 	}
 	orderedCSS := slices.Clone(list)
+	for _, chain := range chains {
+		orderedCSS = append(orderedCSS, chain...)
+	}
 	slices.SortStableFunc(orderedCSS, compareDeclarations)
 	var css []string
 	for _, d := range orderedCSS {
@@ -273,8 +302,9 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 			continue
 		}
 		for _, d := range list {
-			if d.key == key && (strings.HasSuffix(d.value, "px") || d.value == "auto" || isTable && strings.HasSuffix(d.value, "%")) {
-				setAttr(n, key, strings.TrimSuffix(d.value, "px"))
+			v := strings.TrimSpace(strings.TrimSuffix(d.value, "!important"))
+			if d.key == key && (strings.Contains(v, "px") || strings.Contains(v, "auto") || isTable && strings.Contains(v, "%")) {
+				setAttr(n, key, strings.Replace(v, "px", "", 1))
 			}
 		}
 	}
@@ -282,7 +312,7 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 		for _, d := range list {
 			k := map[string]string{"background-color": "bgcolor", "background-image": "background", "text-align": "align", "vertical-align": "valign"}[d.key]
 			if k != "" && !strings.Contains(d.value, "gradient(") {
-				v := d.value
+				v := strings.TrimSpace(strings.TrimSuffix(d.value, "!important"))
 				if k == "background" {
 					v = strings.Trim(strings.TrimSuffix(strings.TrimPrefix(v, "url("), ")"), "'\"")
 				}
@@ -292,7 +322,25 @@ func (o JuiceOptions) apply(n *html.Node, matches []rule) {
 	}
 }
 
+var pseudoElement = regexp.MustCompile(`::?(before|after)$`)
+var emptyStyle = regexp.MustCompile(`^(?:[[:space:];]*[-a-zA-Z]+:[[:space:]]*;?)+$`)
 var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+
+// Mensch emits a nameless property for a bare word terminated by a
+// semicolon. At a closing brace it discards the incomplete property.
+// Juice parses existing style attributes with the same lexer.
+func invalidDeclaration(css string) bool {
+	items := cssSplit(css, ';')
+	for _, item := range items[:len(items)-1] {
+		if strings.TrimSpace(item) != "" && !strings.Contains(item, ":") {
+			return true
+		}
+	}
+	return false
+}
+
+//lint:ignore ST1005 Keep the exception text returned by Juice.
+var errCSSProperty = errors.New("Cannot read properties of undefined (reading 'indexOf')")
 
 func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	var restore func(string) string
@@ -321,6 +369,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 		return "", ErrLimit
 	}
 	var out strings.Builder
+	invalid := false
 	for i, p := range list {
 		n := p.node
 		if n == nil {
@@ -335,7 +384,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 		}
 		var matches []rule
 		for _, rule := range rules {
-			if !rule.selector.Match(n) {
+			if !xml && strings.Contains(" head title base link style meta script noscript ", " "+n.Data+" ") || !rule.selector.Match(n) {
 				continue
 			}
 			if !r.charge(len(rule.declarations)) {
@@ -349,17 +398,25 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 					setAttr(n, a.Key, a.Val)
 				}
 			} else {
+				if rule.pseudo {
+					invalid = invalid || invalidDeclaration(rule.declarations)
+					continue
+				}
 				matches = append(matches, rule)
 			}
 		}
 		if len(matches) > 0 {
-			for _, match := range matches {
-				for _, v := range cssSplit(match.declarations, ';') {
-					if strings.TrimSpace(v) != "" && !strings.Contains(v, ":") {
-						//lint:ignore ST1005 Match the upstream JavaScript exception verbatim.
-						return "", errors.New("Cannot read properties of undefined (reading 'indexOf')")
+			for _, a := range n.Attr {
+				if a.Key == "style" && a.Val != "" {
+					if emptyStyle.MatchString(a.Val) {
+						//lint:ignore ST1005 Keep the exception text returned by Juice.
+						return "", errors.New("Cannot read properties of undefined (reading '1')")
 					}
+					invalid = invalid || invalidDeclaration(a.Val)
 				}
+			}
+			for _, match := range matches {
+				invalid = invalid || invalidDeclaration(match.declarations)
 			}
 			r.JuiceOptions.apply(n, matches)
 		}
@@ -368,6 +425,9 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 		if out.Len() > r.Limits.MaxOutput {
 			return "", ErrLimit
 		}
+	}
+	if invalid {
+		return "", errCSSProperty
 	}
 	if restore != nil {
 		return restore(out.String()), nil
@@ -433,7 +493,19 @@ func impliedClose(open, next string) bool {
 		return open == "td" || open == "th" || open == "thead"
 	case "th", "li", "option":
 		return open == next
-	case "p", "div", "section", "article", "address", "aside", "blockquote", "footer", "form", "header", "nav", "ol", "ul", "h1", "h2", "h3", "h4", "h5", "h6":
+	case "body":
+		return open == "head" || open == "link" || open == "script"
+	case "select", "input", "output", "button", "datalist", "textarea":
+		return strings.Contains(" input option optgroup select button datalist textarea ", " "+open+" ")
+	case "optgroup":
+		return open == "option" || open == "optgroup"
+	case "dd", "dt":
+		return open == "dd" || open == "dt"
+	case "rt", "rp":
+		return open == "rt" || open == "rp"
+	case "tbody", "tfoot":
+		return open == "thead" || open == "tbody"
+	case "table", "pre", "details", "dl", "fieldset", "figcaption", "figure", "hr", "main", "p", "div", "section", "article", "address", "aside", "blockquote", "footer", "form", "header", "nav", "ol", "ul", "h1", "h2", "h3", "h4", "h5", "h6":
 		return open == "p"
 	}
 	return false
