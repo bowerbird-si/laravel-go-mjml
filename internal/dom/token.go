@@ -112,7 +112,6 @@ func (s *scanner) next() token {
 			for i := 0; i < len(v); {
 				j := strings.IndexByte(v[i:], '<')
 				if j < 0 {
-					i = len(v)
 					break
 				}
 				i += j
