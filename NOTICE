@@ -268,7 +268,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
-domhandler 5.0.3 and entities 3.0.1, 4.5.0 and 7.0.1
+domhandler 5.0.3, css-what 6.2.2, css-select 5.2.2, cheerio-select 2.1.0, nth-check 2.1.1 and entities 3.0.1, 4.5.0 and 7.0.1
 
 Copyright (c) Felix Böhm
 All rights reserved.
