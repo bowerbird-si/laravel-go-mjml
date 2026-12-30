@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"golang.org/x/net/html"
 )
@@ -179,10 +180,12 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 	var css []*Node
 	var literal *frame
 	line, offset := 1, 0
+	var trailingLines int
 	for {
 		kind := z.Next()
 		raw := string(z.Raw())
-		ln := line
+		ln := line - trailingLines
+		trailingLines = 0
 		offset += len(raw)
 		line += strings.Count(raw, "\n")
 		if kind == html.ErrorToken {
@@ -202,11 +205,19 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				parent.text.WriteString(jswhite.Trim(raw))
 			}
 		case html.CommentToken:
+			// htmlparser2 treats a closing tag with a templated name as
+			// a comment, stripping the closing-tag delimiters.
+			if strings.HasPrefix(raw, "</") && strings.HasSuffix(raw, ">") && len(raw) > 3 {
+				raw = "<!--" + raw[2:len(raw)-1] + "-->"
+			}
 			if literal == nil && parent != nil && !p.DropComments && strings.HasPrefix(raw, "<!--") && len(raw) > 4 {
 				if p.Limits.MaxElements <= 0 {
 					return nil, fmt.Errorf("%w: elements", ErrLimit)
 				}
 				p.Limits.MaxElements--
+				if !strings.HasSuffix(raw, "-->") {
+					raw += "-->"
+				}
 				parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", Content: raw, Attributes: Attributes{}, Line: ln, File: file})
 			}
 		case html.StartTagToken, html.SelfClosingTagToken:
@@ -228,6 +239,14 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 					stack = append(stack, &frame{tag: tag})
 				}
 				continue
+			}
+			for parent != nil && dom.ImpliedClose(parent.tag, tag) {
+				parent.node.Content = parent.text.String()
+				stack = stack[:len(stack)-1]
+				parent = nil
+				if len(stack) > 0 {
+					parent = stack[len(stack)-1]
+				}
 			}
 			a, order := tagAttributes(raw)
 			if tag == "mj-include" {
@@ -259,6 +278,11 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				}
 			}
 		case html.EndTagToken:
+			// htmlparser2 emits the close event at the first delimiter
+			// after the name. The next event begins just past it.
+			if i := strings.IndexAny(raw, " \t\n\r\f"); i >= 0 {
+				trailingLines = strings.Count(raw[i+1:], "\n")
+			}
 			name, _ := z.TagName()
 			tag := string(name)
 			i := len(stack) - 1
@@ -266,6 +290,15 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				i--
 			}
 			if i < 0 {
+				// In HTML mode htmlparser2 synthesizes an opening p or br
+				// for a closing tag without a matching start.
+				if parent != nil && literal == nil && (tag == "p" || tag == "br") {
+					if p.Limits.MaxElements <= 0 {
+						return nil, fmt.Errorf("%w: elements", ErrLimit)
+					}
+					p.Limits.MaxElements--
+					parent.node.Children = append(parent.node.Children, &Node{Tag: tag, Line: ln, Attributes: Attributes{}, File: file})
+				}
 				continue
 			}
 			for _, f := range stack[i:] {

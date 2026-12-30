@@ -9,13 +9,14 @@ import (
 	"strings"
 
 	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"golang.org/x/net/html"
 )
 
 type Options struct{ CSS, Drop, Whitespace, Empty bool }
 
 var white = regexp.MustCompile(`[\t\n\f\r ]+`)
-var safeComment = regexp.MustCompile(`(?i)^\s*(more\b|/?\s*(?:noindex|sse)\s*$)`)
+var safeComment = regexp.MustCompile(`(?i)^[` + jswhite.Class + `]*(more\b|/?[` + jswhite.Class + `]*(?:noindex|sse)[` + jswhite.Class + `]*$)`)
 var templates = regexp.MustCompile(`^text/(?:html|template|x-template|x-handlebars-template|x-handlebars|x-mustache-template|x-underscore-template|x-jsrender|x-jquery-tmpl|x-kendo-template|ng-template)$`)
 
 func attr(n *html.Node, k string) string {
@@ -41,7 +42,7 @@ func setText(n *html.Node, s string) {
 	n.AppendChild(&html.Node{Type: html.TextNode, Data: s})
 }
 func removeComment(s string) bool {
-	s = strings.TrimSpace(s)
+	s = jswhite.Trim(s)
 	if !strings.HasPrefix(s, "<!--") || strings.HasPrefix(s, "<!--[if") || s == "<!--<![endif]-->" {
 		return false
 	}
@@ -76,11 +77,11 @@ func prepare(n *html.Node, cw bool) {
 			}
 		}
 		if cw {
-			if !strings.HasPrefix(strings.TrimSpace(c.Data), "<!--") {
+			if !strings.HasPrefix(jswhite.Trim(c.Data), "<!--") {
 				c.Data = white.ReplaceAllString(c.Data, " ")
 			}
 			if n.Type == html.DocumentNode || n.Data == "html" || n.Data == "head" {
-				c.Data = strings.TrimSpace(c.Data)
+				c.Data = jswhite.Trim(c.Data)
 			}
 		}
 	}
@@ -90,7 +91,7 @@ func styles(n *html.Node) error {
 		return nil
 	}
 	t, _, _ := strings.Cut(attr(n, "type"), ";")
-	if n.Data == "style" && n.FirstChild != nil && !has(n, "amp-boilerplate") && !has(n, "amp4ads-boilerplate") && !has(n, "amp4email-boilerplate") && (attr(n, "type") == "" || strings.EqualFold(strings.TrimSpace(t), "text/css")) {
+	if n.Data == "style" && n.FirstChild != nil && !has(n, "amp-boilerplate") && !has(n, "amp4ads-boilerplate") && !has(n, "amp4email-boilerplate") && (attr(n, "type") == "" || strings.EqualFold(jswhite.Trim(t), "text/css")) {
 		var parts []string
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			if c.Type == html.ElementNode {
@@ -100,7 +101,7 @@ func styles(n *html.Node) error {
 			}
 		}
 		css := strings.Join(parts, " ")
-		trim := strings.TrimSpace(css)
+		trim := jswhite.Trim(css)
 		cdata := strings.HasPrefix(trim, "<![CDATA[") && strings.HasSuffix(trim, "]]>")
 		if cdata {
 			css = trim[9 : len(trim)-3]
@@ -150,12 +151,12 @@ func minify(src string, o Options, depth, limit int, nested bool) (string, error
 				continue
 			}
 			t, _, _ := strings.Cut(attr(n, "type"), ";")
-			if strings.EqualFold(n.Data, "template") || strings.EqualFold(n.Data, "script") && !has(n, "src") && templates.MatchString(strings.ToLower(strings.TrimSpace(t))) {
+			if strings.EqualFold(n.Data, "template") || strings.EqualFold(n.Data, "script") && !has(n, "src") && templates.MatchString(strings.ToLower(jswhite.Trim(t))) {
 				s, err := render(n, limit)
 				if err != nil {
 					return "", err
 				}
-				if strings.TrimSpace(s) != "" {
+				if jswhite.Trim(s) != "" {
 					v, err := minify(s, o, depth, limit, false)
 					if err != nil {
 						return "", err
@@ -173,7 +174,7 @@ func minify(src string, o Options, depth, limit int, nested bool) (string, error
 			continue
 		}
 		if n.Data == "svg" {
-			if value, ok := svg(n); ok {
+			if value, ok := svg(n, depth); ok {
 				setText(n, value)
 				n.Type = html.TextNode
 				n.Data = value
@@ -182,7 +183,7 @@ func minify(src string, o Options, depth, limit int, nested bool) (string, error
 		}
 		attrs(n, o.Empty)
 		mime, _, _ := strings.Cut(attr(n, "type"), ";")
-		mime = strings.ToLower(strings.TrimSpace(mime))
+		mime = strings.ToLower(jswhite.Trim(mime))
 		if (strings.HasSuffix(mime, "/json") || strings.HasSuffix(mime, "+json")) && !has(n, "integrity") && n.FirstChild != nil && n.FirstChild == n.LastChild && n.FirstChild.Type == html.TextNode {
 			var b bytes.Buffer
 			if json.Compact(&b, []byte(n.FirstChild.Data)) == nil {
@@ -214,7 +215,7 @@ func render(root *html.Node, limit int) (string, error) {
 					continue
 				}
 				v := a.Val
-				trim := strings.TrimSpace(v)
+				trim := jswhite.Trim(v)
 				if strings.HasPrefix(trim, "{") && strings.HasSuffix(trim, "}") && strings.Contains(trim, `":`) && !strings.Contains(v, "'") {
 					b.WriteString("='" + v + "'")
 					continue

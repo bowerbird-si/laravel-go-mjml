@@ -2,17 +2,19 @@
 package htmlnano
 
 import (
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/postcss"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
 	"golang.org/x/net/html"
-	"regexp"
-	"slices"
-	"strings"
 )
 
 var classSelector = regexp.MustCompile(`\.[a-zA-Z_][-\w]*`)
-var combinator = regexp.MustCompile(`\s*([>+~,])\s*`)
+var combinator = regexp.MustCompile(`[` + jswhite.Class + `]*([>+~,])[` + jswhite.Class + `]*`)
 var dynamicPseudo = regexp.MustCompile(`:(?:hover|focus|target|active|link|visited|before|after|root)\b`)
 
 type svgMatch struct {
@@ -47,7 +49,7 @@ func svgStyles(root *html.Node) {
 	hits := map[*html.Node][]svgMatch{}
 	var css strings.Builder
 	for i, n := range styles {
-		code := strings.TrimSpace(n.FirstChild.Data)
+		code := jswhite.Trim(n.FirstChild.Data)
 		code = strings.TrimSuffix(strings.TrimPrefix(code, "<![CDATA["), "]]>")
 		media := attr(n, "media")
 		allowInline := (attr(n, "type") == "" || attr(n, "type") == "text/css") && n.Parent.Data != "foreignObject"
@@ -75,7 +77,7 @@ func svgStyles(root *html.Node) {
 					return true
 				}
 				nodes, _ := index.Select(g)
-				return len(nodes) > 0
+				return scripts || len(nodes) > 0
 			})
 
 			code = ordinary
@@ -138,7 +140,10 @@ func svgStyles(root *html.Node) {
 					}
 				}
 			}
-			css.WriteString(emptyMedia.ReplaceAllString(at, ""))
+			at = emptyMedia.ReplaceAllString(at, "")
+			if !strings.HasSuffix(css.String(), at) {
+				css.WriteString(at)
+			}
 		}
 		if chunk.Len() != 0 {
 			if media != "" && media != "all" {
@@ -152,7 +157,7 @@ func svgStyles(root *html.Node) {
 	for n, list := range hits {
 		slices.SortStableFunc(list, func(a, b svgMatch) int { return a.priority - b.priority })
 		var values []string
-		classes := strings.Fields(attr(n, "class"))
+		classes := jswhite.Fields(attr(n, "class"))
 		for _, m := range list {
 			values = append(values, m.declarations)
 			for _, key := range classSelector.FindAllString(m.selector, -1) {
@@ -219,7 +224,7 @@ func svgInline(value string) string {
 		if !important && strings.HasSuffix(values[k], "!important") {
 			continue
 		}
-		v = svgDeclaration(k, compactURL(strings.TrimSpace(strings.TrimSuffix(v, "!important"))))
+		v = svgDeclaration(k, compactURL(jswhite.Trim(strings.TrimSuffix(v, "!important"))))
 		if k == "color" || k == "background" || slices.Contains(spec.ColorsProps, k) {
 			if c := shortColor(v); len(c) <= len(v) {
 				v = c
@@ -267,8 +272,8 @@ func compactURL(v string) string {
 }
 
 var emptyMedia = regexp.MustCompile(`@(?:media|supports|document)[^{}]*\{\}`)
-var cssSpace = regexp.MustCompile(`\s+`)
-var parenSpace = regexp.MustCompile(`:\s+`)
+var cssSpace = regexp.MustCompile(`[` + jswhite.Class + `]+`)
+var parenSpace = regexp.MustCompile(`:[` + jswhite.Class + `]+`)
 
 func svgAtRules(code string, active func(string) bool) (string, string) {
 	tree, err := postcss.Parse(code)

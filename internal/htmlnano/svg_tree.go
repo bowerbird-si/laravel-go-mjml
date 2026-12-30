@@ -3,13 +3,29 @@
 package htmlnano
 
 import (
-	"golang.org/x/net/html"
+	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
+var xmlName = regexp.MustCompile(`^[\pL_:][\pL\pM\pN_.:·-]*$`)
+
 func validNS(n *html.Node) bool {
+	if n.Type == html.ElementNode {
+		if !xmlName.MatchString(n.Data) {
+			return false
+		}
+		if ns, _, ok := strings.Cut(n.Data, ":"); ok && ns != "xml" && inheritedNS(n, ns) == "" {
+			return false
+		}
+	}
 	for _, a := range n.Attr {
+		if !xmlName.MatchString(a.Key) {
+			return false
+		}
 		ns, _, ok := strings.Cut(a.Key, ":")
 		if !ok || ns == "xmlns" || ns == "xml" {
 			continue
@@ -59,26 +75,26 @@ func svgClean(root *html.Node) {
 			filter = true
 		}
 	}
-	var walk func(*html.Node, bool)
-	walk = func(n *html.Node, preserve bool) {
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
 		if n.Type != html.ElementNode {
 			return
 		}
 		if n.Data == "foreignObject" {
 			for c := n.FirstChild; c != nil; {
 				next := c.NextSibling
-				if c.Type == html.TextNode && strings.TrimSpace(c.Data) == "" {
+				if c.Type == html.TextNode && jswhite.Trim(c.Data) == "" {
 					n.RemoveChild(c)
 				}
 				c = next
 			}
 			return
 		}
-		preserve = preserve || slices.Contains(spec.TextElems, n.Data)
+		preserve := slices.Contains(spec.TextElems, n.Data)
 		if len(editors) > 0 {
 			n.Attr = slices.DeleteFunc(n.Attr, func(a html.Attribute) bool { ns, _, _ := strings.Cut(a.Key, ":"); return editors[ns] })
 		}
-		if n.Data == "svg" && n != root && n.FirstChild == nil {
+		if n.Data == "svg" && n != root && defsOnly(n) || inDefsOnly(n, root) {
 			n.Attr = svgAttrs(n, nil)
 		} else {
 			n.Attr = svgAttrs(n, refs)
@@ -107,7 +123,7 @@ func svgClean(root *html.Node) {
 				if editors[ns] || !strings.Contains(c.Data, ":") && (!known || len(e.Content) > 0 && !slices.Contains(e.Content, c.Data)) {
 					n.RemoveChild(c)
 				} else {
-					walk(c, preserve)
+					walk(c)
 					if c.Parent == n {
 						empty := c.FirstChild == nil
 						unused := (n.Data == "defs" || slices.Contains(spec.ElemsGroups["nonRendering"], c.Data)) && !has(c, "id") && c.Data != "style"
@@ -132,7 +148,7 @@ func svgClean(root *html.Node) {
 				}
 			} else if c.Type == html.TextNode {
 				if !preserve {
-					c.Data = strings.TrimSpace(c.Data)
+					c.Data = jswhite.Trim(c.Data)
 				}
 				if c.Data == "" {
 					n.RemoveChild(c)
@@ -185,7 +201,7 @@ func svgClean(root *html.Node) {
 			used[ns] = true
 		}
 	}
-	walk(root, false)
+	walk(root)
 	// Group transforms propagate from outer groups to paths before coordinates
 	// are rounded. Merge paths only after each individual transform is applied.
 	for n := range root.Descendants() {
@@ -274,7 +290,7 @@ func moveTransform(n *html.Node) {
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		put(c, "transform", strings.TrimSpace(t+" "+attr(c, "transform")))
+		put(c, "transform", jswhite.Trim(t+" "+attr(c, "transform")))
 	}
 	del(n, "transform")
 }

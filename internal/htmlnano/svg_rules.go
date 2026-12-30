@@ -4,12 +4,14 @@ package htmlnano
 import (
 	_ "embed"
 	"encoding/json"
-	"golang.org/x/net/html"
 	"math"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
 //go:embed svgo.json
@@ -76,7 +78,7 @@ func inherited(n *html.Node, key string) string {
 }
 
 var numericUnit = regexp.MustCompile(`^([-+]?\d*\.?\d+(?:[Ee][-+]?\d+)?)(px|pt|pc|mm|cm|m|in|ft|em|ex|%)?$`)
-var svgSeparator = regexp.MustCompile(`(?:\s,?|,)\s*`)
+var svgSeparator = regexp.MustCompile(`(?:[` + jswhite.Class + `],?|,)[` + jswhite.Class + `]*`)
 var units = map[string]float64{"cm": 96 / 2.54, "mm": 96 / 25.4, "in": 96, "pt": 4.0 / 3, "pc": 16, "px": 1}
 
 func roundSVG(v float64) float64 {

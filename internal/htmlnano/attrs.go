@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"golang.org/x/net/html"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -44,7 +45,7 @@ func init() {
 var sorters = sync.Pool{New: func() any { return collate.New(language.English) }}
 
 func sortList(s string) string {
-	fields := strings.Fields(s)
+	fields := jswhite.Fields(s)
 	if len(fields) < 2 {
 		return s
 	}
@@ -54,7 +55,7 @@ func sortList(s string) string {
 	return strings.Join(fields, " ")
 }
 func unique(s string, fold bool) string {
-	fields := strings.Fields(s)
+	fields := jswhite.Fields(s)
 	seen := map[string]bool{}
 	keep := fields[:0]
 	for _, v := range fields {
@@ -105,7 +106,7 @@ func refresh(s string) string {
 		}
 		return m[1] + m[2] + " URL=" + url
 	}
-	return m[1] + m[2] + " " + strings.TrimSpace(url)
+	return m[1] + m[2] + " " + jswhite.Trim(url)
 }
 func attrs(n *html.Node, empty bool) {
 	tag := strings.ToLower(n.Data)
@@ -122,26 +123,26 @@ func attrs(n *html.Node, empty bool) {
 		out = append(out, a)
 	}
 	n.Attr = out
-	isRefresh := tag == "meta" && strings.EqualFold(strings.TrimSpace(attr(n, "http-equiv")), "refresh")
+	isRefresh := tag == "meta" && strings.EqualFold(jswhite.Trim(attr(n, "http-equiv")), "refresh")
 	out = n.Attr[:0]
 	for _, a := range n.Attr {
 		k, v := a.Key, a.Val
 		invalid, ok := tables.InvalidValueDefault[k]
 		applies := ok && (len(invalid.Tag) == 0 || slices.Contains(invalid.Tag, n.Data))
 		if applies || tables.CaseInsensitiveAttributes.applies(k, n.Data) {
-			v = strings.ToLower(strings.TrimSpace(v))
+			v = strings.ToLower(jswhite.Trim(v))
 		}
 		if applies && !slices.Contains(invalid.Valid, v) {
 			v = invalid.Default
 		}
 		event := len(k) >= 5 && strings.HasPrefix(k, "on")
-		if empty && (event || tables.SafeToRemoveAttrs.applies(k, tag)) && strings.TrimSpace(v) == "" {
+		if empty && (event || tables.SafeToRemoveAttrs.applies(k, tag)) && jswhite.Trim(v) == "" {
 			continue
 		}
 		if tables.AttributesWithLists.applies(k, tag) {
 			v = unique(v, k == "rel" || k == "sandbox" || k == "dropzone" || k == "sizes")
 		} else if event || tables.AttributesWithSingleValue.applies(k, tag) {
-			v = strings.TrimSpace(v)
+			v = jswhite.Trim(v)
 		}
 		if k == "content" && isRefresh {
 			v = refresh(v)

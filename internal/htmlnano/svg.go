@@ -4,16 +4,18 @@ package htmlnano
 import (
 	"bytes"
 	"cmp"
-	"golang.org/x/net/html"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
-
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
-var svgOrder = strings.Fields("id width height x x1 x2 y y1 y2 cx cy r fill stroke marker d points")
+var svgOrder = jswhite.Fields("id width height x x1 x2 y y1 y2 cx cy r fill stroke marker d points")
 
 func priority(k string) int {
 	switch {
@@ -91,14 +93,19 @@ func references(k, v string, resolve func(string) string) string {
 	}
 	return v
 }
-func svgRefs(root *html.Node) map[string]string {
-	onlyDefs := true
+func defsOnly(root *html.Node) bool {
 	for c := root.FirstChild; c != nil; c = c.NextSibling {
-		if c.Data != "defs" && strings.TrimSpace(c.Data) != "" && c.Type != html.CommentNode {
-			onlyDefs = false
+		if c.Type == html.TextNode && jswhite.Trim(c.Data) == "" || c.Type == html.CommentNode && !strings.HasPrefix(c.Data, "<!--!") {
+			continue
+		}
+		if c.Data != "defs" {
+			return false
 		}
 	}
-	if onlyDefs {
+	return true
+}
+func svgRefs(root *html.Node) map[string]string {
+	if defsOnly(root) {
 		return nil
 	}
 	ids := map[string]bool{}
@@ -127,7 +134,7 @@ func svgRefs(root *html.Node) map[string]string {
 		if id := attr(n, "id"); id != "" {
 			if ids[id] {
 				del(n, "id")
-			} else {
+			} else if !inDefsOnly(n, root) {
 				ids[id] = true
 			}
 		}
@@ -151,12 +158,23 @@ func svgRefs(root *html.Node) map[string]string {
 	}
 	return refs
 }
+func inDefsOnly(n, root *html.Node) bool {
+	for p := n.Parent; p != nil && p != root; p = p.Parent {
+		if p.Data == "svg" && defsOnly(p) {
+			return true
+		}
+	}
+	return false
+}
 func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 	out := make([]html.Attribute, 0, len(n.Attr))
 	for _, a := range n.Attr {
-		k, v := a.Key, white.ReplaceAllString(strings.TrimSpace(a.Val), " ")
+		k, v := a.Key, white.ReplaceAllString(jswhite.Trim(a.Val), " ")
 		if k == "style" {
 			v = svgInline(v)
+		}
+		if k == "viewBox" && v == "" {
+			v = "0"
 		}
 		if v == "" || n.Data == "svg" && k == "version" {
 			continue
@@ -174,7 +192,7 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 		}
 		v = numeric(k, v)
 		if slices.Contains(spec.ColorsProps, k) {
-			if strings.HasPrefix(v, "rgb(") && strings.HasSuffix(v, ")") && strings.Count(v, ",") == 2 {
+			if len(v) >= 4 && strings.EqualFold(v[:4], "rgb(") && strings.HasSuffix(v, ")") && strings.Count(v, ",") == 2 {
 				v = rgbColor(v, true)
 			} else {
 				v = shortColor(v)
@@ -231,7 +249,7 @@ func hidden(n *html.Node) bool {
 		if hasEvent(n) {
 			return false
 		}
-		d := strings.TrimSpace(attr(n, "d"))
+		d := jswhite.Trim(attr(n, "d"))
 		count := len(parsePath(d))
 		return count == 0 || count == 1 && !has(n, "marker-start") && !has(n, "marker-end")
 	case "circle":
@@ -246,25 +264,68 @@ func hidden(n *html.Node) bool {
 	return false
 }
 
-var nonXML = regexp.MustCompile(`&[[:alpha:]][[:alnum:]]*;`)
+var xmlEntity = regexp.MustCompile(`&(?:amp|apos|quot|gt|lt|#[0-9]+|#[xX][0-9a-fA-F]+);`)
 
-func svg(root *html.Node) (string, bool) {
+func validXMLText(n *html.Node) bool {
+	if n.Type != html.TextNode || strings.Contains(n.Data, "<![CDATA[") {
+		return true
+	}
+	if strings.Contains(n.Data, "<") {
+		return false
+	}
+	return n.Parent.Data == "script" || !strings.Contains(n.Data, "&") || !strings.Contains(xmlEntity.ReplaceAllString(n.Data, ""), "&")
+}
+
+func svg(root *html.Node, depth int) (string, bool) {
+	// SVGO sees an isolated XML document. HTML ancestors must not
+	// influence inherited paint, references or namespace declarations.
+	parent, prev, next := root.Parent, root.PrevSibling, root.NextSibling
+	root.Parent = &html.Node{Type: html.DocumentNode, FirstChild: root, LastChild: root}
+	root.PrevSibling, root.NextSibling = nil, nil
+	defer func() { root.Parent, root.PrevSibling, root.NextSibling = parent, prev, next }()
+	// The HTML parser treats title contents as text. SVGO parses those
+	// contents again as XML, including nested elements produced by Juice.
 	if !validNS(root) {
 		return "", false
 	}
+	var titles []*html.Node
 	for n := range root.Descendants() {
 		if !validNS(n) {
 			return "", false
 		}
-		if n.Type == html.TextNode && n.Parent.Data != "script" {
-			for _, e := range nonXML.FindAllString(n.Data, -1) {
-				switch e {
-				case "&amp;", "&quot;", "&apos;", "&gt;", "&lt;":
-				default:
-					return "", false
-				}
+		if n.Type == html.TextNode && n.Parent.Data == "title" && strings.Contains(n.Data, "<") {
+			titles = append(titles, n)
+		} else if !validXMLText(n) {
+			return "", false
+		}
+	}
+	// Keep the original text until the whole XML fragment validates.
+	// On failure htmlnano writes its HTML tree unchanged.
+	fragments := make([]*html.Node, len(titles))
+	for i, n := range titles {
+		fragment, err := dom.Parse(n.Data, dom.Options{XML: true}, depth)
+		if err != nil {
+			return "", false
+		}
+		fragment.Type, fragment.Data, fragment.Parent = html.ElementNode, "title", n.Parent
+		for child := range fragment.Descendants() {
+			if !validNS(child) || !validXMLText(child) {
+				return "", false
+			}
+			if child.Type == html.CommentNode {
+				child.Data = "<!--" + child.Data + "-->"
 			}
 		}
+		fragments[i] = fragment
+	}
+	for i, n := range titles {
+		fragment := fragments[i]
+		for fragment.FirstChild != nil {
+			c := fragment.FirstChild
+			fragment.RemoveChild(c)
+			n.Parent.InsertBefore(c, n)
+		}
+		n.Parent.RemoveChild(n)
 	}
 	for i, a := range root.Attr {
 		root.Attr[i].Val = html.UnescapeString(a.Val)
@@ -294,12 +355,15 @@ func svg(root *html.Node) (string, bool) {
 		var write func(*html.Node, bool)
 		write = func(n *html.Node, preserve bool) {
 			if n.Type != html.ElementNode {
+				if n.Type == html.CommentNode && strings.HasPrefix(n.Data, "<!--!") {
+					b.WriteString(strings.TrimRightFunc(strings.TrimSuffix(n.Data, "-->"), jswhite.Is) + "-->")
+				}
 				if n.Type != html.TextNode {
 					return
 				}
 				v := n.Data
 				if !preserve {
-					v = strings.TrimSpace(v)
+					v = jswhite.Trim(v)
 				}
 				if n.Parent.Data == "style" {
 					v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
@@ -369,7 +433,7 @@ func colorToken(v string) string {
 }
 func rgbColor(v string, presentation bool) string {
 	raw := strings.TrimSuffix(v[strings.IndexByte(v, '(')+1:], ")")
-	parts := strings.Fields(strings.ReplaceAll(raw, ",", " "))
+	parts := jswhite.Fields(strings.ReplaceAll(raw, ",", " "))
 	if !presentation && len(parts) == 4 && parts[3] == "1" {
 		parts = parts[:3]
 	}
@@ -422,7 +486,7 @@ func svgDeclaration(key, value string) string {
 	if strings.Contains(value, "(") {
 		return strings.ReplaceAll(value, ") ", ")")
 	}
-	parts := strings.Fields(value)
+	parts := jswhite.Fields(value)
 	for i, v := range parts {
 		if m := cssDimension.FindStringSubmatch(v); m != nil {
 			if num, err := strconv.ParseFloat(m[1], 64); err == nil {

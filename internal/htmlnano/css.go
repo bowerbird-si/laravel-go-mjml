@@ -2,15 +2,14 @@
 package htmlnano
 
 import (
-	"strings"
-
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 	"github.com/bowerbird-si/laravel-go-mjml/internal/postcss"
 )
 
 // htmlnano wraps style attributes in a rule so the stylesheet parser
 // sees a declaration list. The lite preset can discard the entire rule.
 func minifyCSS(css string, inline bool) (string, error) {
-	if strings.TrimSpace(css) == "" {
+	if jswhite.Trim(css) == "" {
 		return css, nil
 	}
 	if inline {

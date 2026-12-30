@@ -2,11 +2,13 @@
 package htmlnano
 
 import (
-	"golang.org/x/net/html"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
+	"golang.org/x/net/html"
 )
 
 type matrix [6]float64
@@ -21,14 +23,14 @@ func (m matrix) mul(b matrix) matrix {
 	return matrix{m[0]*b[0] + m[2]*b[1], m[1]*b[0] + m[3]*b[1], m[0]*b[2] + m[2]*b[3], m[1]*b[2] + m[3]*b[3], x, y}
 }
 
-var transforms = regexp.MustCompile(`(translate|rotate|scale|skewX|skewY|matrix)\s*\(([^)]*)\)`)
+var transforms = regexp.MustCompile(`(translate|rotate|scale|skewX|skewY|matrix)[` + jswhite.Class + `]*\(([^)]*)\)`)
 
 func transform(s string) (matrix, bool) {
 	m := identity
 	matches := transforms.FindAllStringSubmatch(s, -1)
 	for _, p := range matches {
 		var a []float64
-		for rest := strings.TrimSpace(p[2]); rest != ""; {
+		for rest := jswhite.Trim(p[2]); rest != ""; {
 			tok := number.FindString(rest)
 			x, err := strconv.ParseFloat(tok, 64)
 			if err != nil || len(a) >= 6 {
@@ -79,7 +81,7 @@ func pathTransform(n *html.Node) matrix {
 		return identity
 	}
 	for _, a := range n.Attr {
-		if strings.Contains(a.Val, "url(") {
+		if svgReference.MatchString(a.Val) {
 			return identity
 		}
 	}
@@ -211,7 +213,7 @@ func simplifyTransform(n *html.Node, k string) {
 	if len(matches) == 1 && matches[0][1] != "matrix" {
 		name := matches[0][1]
 		var vals []float64
-		for _, part := range svgSeparator.Split(strings.TrimSpace(matches[0][2]), -1) {
+		for _, part := range svgSeparator.Split(jswhite.Trim(matches[0][2]), -1) {
 			num, err := strconv.ParseFloat(part, 64)
 			if err != nil {
 				return
@@ -237,7 +239,7 @@ func simplifyTransform(n *html.Node, k string) {
 		if match[1] != "matrix" {
 			continue
 		}
-		parts := svgSeparator.Split(strings.TrimSpace(match[2]), -1)
+		parts := svgSeparator.Split(jswhite.Trim(match[2]), -1)
 		if len(parts) < 4 {
 			continue
 		}
