@@ -33,9 +33,12 @@ const svg = path.join(
   path.dirname(require.resolve('svgo')),
   '../plugins/_collections.js',
 )
-const { colorsNames, colorsShortNames,elems,attrsGroups } = require(svg)
-const svgAttrs=[...elems.svg.attrs,...[...elems.svg.attrsGroups].flatMap(k=>[...attrsGroups[k]])]
-Object.assign(tables, { colorsNames, colorsShortNames,svgAttrs })
+const { colorsNames, colorsShortNames, elems, attrsGroups } = require(svg)
+const svgAttrs = [
+  ...elems.svg.attrs,
+  ...[...elems.svg.attrsGroups].flatMap((k) => [...attrsGroups[k]]),
+]
+Object.assign(tables, { colorsNames, colorsShortNames, svgAttrs })
 console.log(
   JSON.stringify(
     tables,

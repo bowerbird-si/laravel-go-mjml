@@ -61,17 +61,30 @@ The comparison uses postcss-parser-tests 8.10.0, literal inputs from the PostCSS
 | Standalone token objects, AST snapshots and source offsets | The comparison observes printed CSS and error locations. |
 | Other cssnano presets, custom plugin settings and nonliteral test inputs | The comparison uses the MJML lite preset and extractable input strings. |
 
+## HTML minification
+
+Run `bash tools/testdata/comparison/htmlnano/run.sh` to compare against htmlnano 3.3.1 with the options MJML passes. The comparison matched 136 upstream inputs and 100,000 generated inputs. It compares HTML bytes and error messages. Set `GOLDEN=1` to refresh 47 generated cases. The script also checks the attribute and SVG color tables against the pinned libraries.
+
+The generator extracts string inputs from the 13 enabled module suites. It runs each through the combined MJML configuration, including the CSS lite preset. It varies whitespace, comment removal, CSS minification and empty attribute removal independently on generated inputs. The SVG examples cover colors, attribute order, identifiers, empty paths, embedded styles and foreign objects. These measurements do not establish equivalence for arbitrary SVG geometry, scripts or SVG optimizer plugins.
+
+| Excluded assertions | Reason |
+| --- | --- |
+| CLI, configuration files, type checks, warnings, callbacks and plugin registration | MJML calls the in-memory processor with an options object. |
+| Custom, mergeScripts, mergeStyles, minifyConditionalComments, minifyJs, minifyUrls, removeAttributeQuotes, removeEmptyElements, removeOptionalTags, removeRedundantAttributes, removeUnusedCss and sortAttributes | The MJML configuration disables these modules or supplies an identity function. |
+| Other presets, custom processors, per-plugin settings and JavaScript object assertions | The same input strings run through the MJML configuration. |
+| Separate optimizer suites for SVGO, CSSO and their plugins | The counts cover HTML inputs from htmlnano, including its SVG integration tests. |
+
 ## Second HTML vocabulary
 
-Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in beautified and minified output.
+Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in beautified output.
 
 | Output | Valid, exact / total | Other, exact / total |
 | --- | ---: | ---: |
 | Default | 2,504 / 2,504 | 4,164 / 4,164 |
-| Beautify | 1,373 / 2,395 | 2,714 / 4,273 |
-| Minify | 1,126 / 1,520 | 4,624 / 5,144 |
+| Beautify | 1,373 / 2,395 | 2,715 / 4,273 |
+| Minify | 1,520 / 1,520 | 5,144 / 5,144 |
 
-Overall 16,505 of 20,000 matched. The remaining 3,495 cases include 3,494 HTML differences and one failure difference. All ordered diagnostics matched.
+Overall 17,420 of 20,000 matched. All 2,580 differences were in beautified HTML. Ordered diagnostics and failure messages matched.
 
 ## Varied inputs
 

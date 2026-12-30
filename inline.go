@@ -137,22 +137,6 @@ func setAttr(n *html.Node, k, v string) {
 	}
 	n.Attr = append(n.Attr, html.Attribute{Key: k, Val: v})
 }
-func tagText(n *html.Node, empty, xml bool) string {
-	var b strings.Builder
-	b.WriteString("<" + n.Data)
-	for _, a := range n.Attr {
-		if a.Val == "" && !xml {
-			b.WriteString(" " + a.Key)
-		} else {
-			b.WriteString(attr(a.Key, strings.ReplaceAll(a.Val, `"`, "&quot;")))
-		}
-	}
-	if empty {
-		b.WriteByte('/')
-	}
-	b.WriteByte('>')
-	return b.String()
-}
 
 type rule struct {
 	raw          string
