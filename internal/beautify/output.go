@@ -112,7 +112,4 @@ func (o *output) result() (string, error) {
 	}
 	return v, nil
 }
-func whitespace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v'
-}
 func quote(c byte) bool { return c == '"' || c == '\'' }

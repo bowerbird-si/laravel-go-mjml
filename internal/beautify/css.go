@@ -2,14 +2,11 @@
 package beautify
 
 import (
-	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
-
-var ignoreStart = regexp.MustCompile(`/\*[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:start[` + jswhite.Class + `]*\*/`)
-var ignoreEnd = regexp.MustCompile(`/\*[` + jswhite.Class + `]*beautify[` + jswhite.Class + `]+ignore:end[` + jswhite.Class + `]*\*/`)
 
 // For each character, record whether a nested selector's opening brace
 // precedes the next semicolon, closing brace or unmatched parenthesis.
@@ -54,12 +51,16 @@ func CSS(src string, limit int) (string, error) {
 		return s[i]
 	}
 	eat := func(allow bool) {
-		for i < len(s) && whitespace(s[i]) {
+		for i < len(s) {
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if !jswhite.Is(r) {
+				break
+			}
 			if allow && s[i] == '\n' {
 				out.newline(true)
 				allow = false
 			}
-			i++
+			i += size
 		}
 	}
 	read := func(end string) string {
@@ -111,8 +112,8 @@ func CSS(src string, limit int) (string, error) {
 			} else {
 				i += end + 3
 			}
-			if ignoreStart.MatchString(s[pos:i]) {
-				if loc := ignoreEnd.FindStringIndex(s[i:]); loc != nil {
+			if strings.Contains(jsDirective.FindString(s[pos:i]), " ignore:start ") {
+				if loc := jsIgnoreEnd.FindStringIndex(s[i:]); loc != nil {
 					i += loc[1]
 				} else {
 					i = len(s)
