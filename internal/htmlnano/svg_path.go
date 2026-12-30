@@ -32,7 +32,22 @@ func parsePath(s string) []segment {
 				break
 			}
 			if c == 'z' {
-				path = append(path, segment{op, nil})
+				// SVGO retains numeric tokens following a close command.
+				var extra []float64
+				for {
+					s = strings.TrimLeft(s, ", \t\n\r")
+					tok := number.FindString(s)
+					if tok == "" {
+						break
+					}
+					x, err := strconv.ParseFloat(tok, 64)
+					if err != nil {
+						break
+					}
+					extra = append(extra, strongRound(x))
+					s = s[len(tok):]
+				}
+				path = append(path, segment{op, extra})
 				op = 0
 				continue
 			}
@@ -53,6 +68,9 @@ func parsePath(s string) []segment {
 			x, err := strconv.ParseFloat(v, 64)
 			if err != nil {
 				return path
+			}
+			if op|32 == 'a' && j < 2 {
+				x = math.Abs(x)
 			}
 			a[j] = x
 			s = s[len(v):]

@@ -4,6 +4,8 @@ package htmlnano
 import (
 	"bytes"
 	"cmp"
+	"encoding/xml"
+	"io"
 	"net/url"
 	"regexp"
 	"slices"
@@ -109,6 +111,9 @@ func svgRefs(root *html.Node) map[string]string {
 		return nil
 	}
 	ids := map[string]bool{}
+	if id := attr(root, "id"); id != "" {
+		ids[id] = true
+	}
 	seen := map[string]bool{}
 	var order []string
 	collect := func(id string) string {
@@ -117,6 +122,9 @@ func svgRefs(root *html.Node) map[string]string {
 			seen[id] = true
 		}
 		return ""
+	}
+	for _, a := range root.Attr {
+		references(a.Key, a.Val, collect)
 	}
 	for n := range root.Descendants() {
 		if n.Type != html.ElementNode {
@@ -195,6 +203,9 @@ func svgAttrs(n *html.Node, refs map[string]string) []html.Attribute {
 			if len(v) >= 4 && strings.EqualFold(v[:4], "rgb(") && strings.HasSuffix(v, ")") && strings.Count(v, ",") == 2 {
 				v = rgbColor(v, true)
 			} else {
+				if v != "currentColor" && !strings.Contains(v, "url(") && !strings.Contains(v, "var(") {
+					v = strings.ToLower(v)
+				}
 				v = shortColor(v)
 			}
 		}
@@ -251,7 +262,7 @@ func hidden(n *html.Node) bool {
 		}
 		d := jswhite.Trim(attr(n, "d"))
 		count := len(parsePath(d))
-		return count == 0 || count == 1 && !has(n, "marker-start") && !has(n, "marker-end")
+		return count == 0 || count == 1 && inherited(n, "marker-start") == "" && inherited(n, "marker-end") == ""
 	case "circle":
 		return n.FirstChild == nil && attr(n, "r") == "0"
 	case "ellipse":
@@ -264,6 +275,7 @@ func hidden(n *html.Node) bool {
 	return false
 }
 
+var invalidCSSName = regexp.MustCompile(`(^|;)\s*[0-9][a-zA-Z_-][\w-]*:`)
 var xmlEntity = regexp.MustCompile(`&(?:amp|apos|quot|gt|lt|#[0-9]+|#[xX][0-9a-fA-F]+);`)
 
 func validXMLText(n *html.Node) bool {
@@ -272,6 +284,9 @@ func validXMLText(n *html.Node) bool {
 	}
 	if strings.Contains(n.Data, "<") {
 		return false
+	}
+	if strings.Contains(n.Data, "&nbsp;") {
+		return !strings.Contains(xmlEntity.ReplaceAllString(strings.ReplaceAll(n.Data, "&nbsp;", ""), ""), "&")
 	}
 	return n.Parent.Data == "script" || !strings.Contains(n.Data, "&") || !strings.Contains(xmlEntity.ReplaceAllString(n.Data, ""), "&")
 }
@@ -303,6 +318,18 @@ func svg(root *html.Node, depth int) (string, bool) {
 	// On failure htmlnano writes its HTML tree unchanged.
 	fragments := make([]*html.Node, len(titles))
 	for i, n := range titles {
+		// An unbalanced nested tag invalidates the XML fragment, in which
+		// case htmlnano preserves the original title as HTML raw text.
+		decoder := xml.NewDecoder(strings.NewReader(n.Data))
+		for {
+			_, err := decoder.Token()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return "", false
+			}
+		}
 		fragment, err := dom.Parse(n.Data, dom.Options{XML: true}, depth)
 		if err != nil {
 			return "", false
@@ -340,7 +367,7 @@ func svg(root *html.Node, depth int) (string, bool) {
 	}
 	last := ""
 	// Unsupported CSS combinators cause the preset to fall back to XML serialization.
-	optimize := true
+	optimize := !invalidCSSName.MatchString(attr(root, "style"))
 	for n := range root.Descendants() {
 		if n.Data == "style" && n.FirstChild != nil && strings.Contains(n.FirstChild.Data, "/deep/") {
 			optimize = false
@@ -349,6 +376,9 @@ func svg(root *html.Node, depth int) (string, bool) {
 	for pass := 0; pass < 10; pass++ {
 		if optimize {
 			svgStyles(root)
+			if styleValue(root, "opacity") == "0" {
+				return "", true
+			}
 			svgClean(root)
 		}
 		var b bytes.Buffer
@@ -464,6 +494,7 @@ func rgbColor(v string, presentation bool) string {
 }
 func svgDeclaration(key, value string) string {
 	if strings.Contains(value, "gradient(") {
+		value = strings.ReplaceAll(value, " 0%,", " 0,")
 		value = cssWord.ReplaceAllStringFunc(value, func(w string) string {
 			if c := shortColor(w); len(c) < len(w) {
 				return c
@@ -483,6 +514,10 @@ func svgDeclaration(key, value string) string {
 		}
 	}
 	value = cssColor.ReplaceAllStringFunc(value, colorToken)
+	if key == "filter" && !strings.Contains(value, "url(") {
+		value = zeroLength.ReplaceAllString(value, "${1}0")
+		return strings.ReplaceAll(value, " #", "#")
+	}
 	if strings.Contains(value, "(") {
 		return strings.ReplaceAll(value, ") ", ")")
 	}
@@ -518,6 +553,7 @@ func svgDeclaration(key, value string) string {
 	return strings.Join(parts, " ")
 }
 
+var zeroLength = regexp.MustCompile(`([ (])0(?:px|em|rem|pt)\b`)
 var cssWord = regexp.MustCompile(`[A-Za-z]+`)
 
 var svgAttrEscape = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">", "&gt;")

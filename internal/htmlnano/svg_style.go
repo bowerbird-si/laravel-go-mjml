@@ -239,6 +239,33 @@ func svgInline(value string) string {
 		order = append(order, k)
 		values[k] = v
 	}
+	// Combine a shorthand with subsequent longhand overrides before
+	// selecting the shortest representation of the four sides.
+	for _, k := range []string{"margin", "padding"} {
+		parts := jswhite.Fields(values[k])
+		if len(parts) == 0 || len(parts) > 4 || strings.Contains(values[k], "(") {
+			continue
+		}
+		sides := []string{parts[0], parts[0], parts[0], parts[0]}
+		if len(parts) > 1 {
+			sides[1], sides[3] = parts[1], parts[1]
+		}
+		if len(parts) > 2 {
+			sides[2] = parts[2]
+		}
+		if len(parts) > 3 {
+			sides[3] = parts[3]
+		}
+		for j, suffix := range []string{"-top", "-right", "-bottom", "-left"} {
+			if idx := slices.Index(order, k+suffix); idx >= 0 && !strings.Contains(values[k+suffix], "!") {
+				if idx > slices.Index(order, k) {
+					sides[j] = values[k+suffix]
+				}
+				delete(values, k+suffix)
+			}
+		}
+		values[k] = svgDeclaration(k, strings.Join(sides, " "))
+	}
 	var fields []string
 	for _, k := range order {
 		if _, ok := values[k]; !ok {

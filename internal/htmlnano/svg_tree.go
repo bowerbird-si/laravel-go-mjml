@@ -53,6 +53,9 @@ func svgClean(root *html.Node) {
 	}
 	removed := map[string]bool{}
 	referenced := map[string]bool{}
+	for _, a := range root.Attr {
+		references(a.Key, a.Val, func(id string) string { referenced[id] = true; return "" })
+	}
 	for n := range root.Descendants() {
 		for _, a := range n.Attr {
 			references(a.Key, a.Val, func(id string) string { referenced[id] = true; return "" })
@@ -150,7 +153,7 @@ func svgClean(root *html.Node) {
 				if !preserve {
 					c.Data = jswhite.Trim(c.Data)
 				}
-				if c.Data == "" {
+				if c.Data == "" || n.Data == "defs" {
 					n.RemoveChild(c)
 				}
 			} else if !strings.HasPrefix(c.Data, "<!--!") {
@@ -220,6 +223,9 @@ func svgClean(root *html.Node) {
 			simplifyTransform(n, k)
 		}
 	}
+	for _, k := range []string{"transform", "gradientTransform", "patternTransform"} {
+		simplifyTransform(root, k)
+	}
 	sortSVGAttrs(root.Attr)
 	for n := range root.Descendants() {
 		if n.Type == html.ElementNode && n.Data != "foreignObject" {
@@ -285,7 +291,7 @@ func moveTransform(n *html.Node) {
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if has(c, "id") || !slices.Contains([]string{"path", "g", "text", "glyph", "missing-glyph"}, c.Data) {
+		if c.Type != html.ElementNode || has(c, "id") || !slices.Contains([]string{"path", "g", "text", "glyph", "missing-glyph"}, c.Data) {
 			return
 		}
 	}

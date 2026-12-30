@@ -67,7 +67,7 @@ func del(n *html.Node, keys ...string) {
 }
 func inherited(n *html.Node, key string) string {
 	for ; n != nil && n.Type == html.ElementNode; n = n.Parent {
-		if v := attr(n, key); v != "" {
+		if v := styleValue(n, key); v != "" {
 			return v
 		}
 		if !slices.Contains(spec.InheritableAttrs, key) {

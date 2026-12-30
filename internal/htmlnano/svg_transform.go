@@ -227,7 +227,7 @@ func simplifyTransform(n *html.Node, k string) {
 		if len(vals) == 2 && (name == "scale" && vals[0] == vals[1] || name == "translate" && vals[1] == 0) {
 			vals = vals[:1]
 		}
-		if len(vals) == 1 && (name == "scale" && vals[0] == 1 || name != "scale" && vals[0] == 0) {
+		if name == "rotate" && len(vals) > 0 && vals[0] == 0 || len(vals) == 1 && (name == "scale" && vals[0] == 1 || name != "scale" && vals[0] == 0) {
 			del(n, k)
 		} else {
 			put(n, k, transformString(name, vals...))
@@ -246,9 +246,13 @@ func simplifyTransform(n *html.Node, k string) {
 		for _, part := range parts[:4] {
 			v, _ := strconv.ParseFloat(part, 64)
 			s := strconv.FormatFloat(math.Abs(v), 'f', -1, 64)
+			if math.Abs(v) < 1e-6 && v != 0 {
+				s = strconv.FormatFloat(math.Abs(v), 'e', -1, 64)
+				s = strings.ReplaceAll(s, "e-0", "e-")
+			}
 			_, f, _ := strings.Cut(s, ".")
 			frac = max(frac, len(f))
-			digits = max(digits, len(strings.ReplaceAll(s, ".", "")))
+			digits = max(digits, len(strings.NewReplacer(".", "", "e-", "").Replace(s)))
 		}
 	}
 	if digits != 0 {
