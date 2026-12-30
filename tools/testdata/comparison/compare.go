@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/bowerbird-si/laravel-go-mjml"
@@ -9,6 +10,38 @@ import (
 	"slices"
 	"strings"
 )
+
+// A JavaScript object preserves insertion order. Do not iterate over a Go
+// map when reconstructing the font list for the reference run.
+type fontList []mjml.Font
+
+func (fonts *fontList) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	token, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if token == nil {
+		return nil
+	}
+	if token != json.Delim('{') {
+		return fmt.Errorf("expected a font object")
+	}
+	*fonts = fontList{}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		var url string
+		if err := dec.Decode(&url); err != nil {
+			return err
+		}
+		*fonts = append(*fonts, mjml.Font{Name: key.(string), URL: url})
+	}
+	_, err = dec.Token()
+	return err
+}
 
 type report struct{ Total, Exact, HTML, Diagnostics, Failures int }
 
@@ -33,7 +66,7 @@ func main() {
 			Errors                        []mjml.Diagnostic
 			Options                       struct {
 				PrinterSupport bool
-				Fonts          map[string]string
+				Fonts          fontList
 				ActualPath     string
 				JuiceOptions   struct {
 					mjml.JuiceOptions
@@ -71,12 +104,7 @@ func main() {
 		if c.Preprocess {
 			o.Preprocessors = []func(string) string{func(s string) string { return strings.Replace(s, "Case ", "Email ", 1) }}
 		}
-		if c.Options.Fonts != nil {
-			o.Fonts = []mjml.Font{}
-			for k, v := range c.Options.Fonts {
-				o.Fonts = append(o.Fonts, mjml.Font{Name: k, URL: v})
-			}
-		}
+		o.Fonts = c.Options.Fonts
 		o.FilePath = c.Base
 		o.IncludePath = c.Allowed
 		o.Components = map[string]mjml.Component{"mj-head-component-with-function-style": {Ending: true, HeadStyle: func(bp string) string {
