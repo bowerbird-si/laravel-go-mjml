@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"strings"
 
 	"github.com/bowerbird-si/laravel-go-mjml"
 )
@@ -22,6 +24,15 @@ func read(r io.Reader, limit int) (string, error) {
 		return "", mjml.ErrLimit
 	}
 	return string(data), nil
+}
+
+// buildVersion is the module version Go recorded when it built the command.
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" {
+		return "(devel)"
+	}
+	return strings.TrimPrefix(info.Main.Version, "v")
 }
 
 func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
@@ -61,7 +72,7 @@ func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
 		return err
 	}
 	if version {
-		_, err := fmt.Fprintln(out, mjml.Version)
+		_, err := fmt.Fprintln(out, buildVersion())
 		return err
 	}
 	if f.NArg() > 1 {

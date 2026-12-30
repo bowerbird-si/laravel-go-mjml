@@ -60,3 +60,13 @@ func TestReferenceIncludeOptions(t *testing.T) {
 		t.Fatal(err, diagnostics.String())
 	}
 }
+
+func TestVersionFlag(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"-version"}, strings.NewReader(""), &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(out.String()); got == "" || strings.HasPrefix(got, "v") {
+		t.Fatalf("version = %q", got)
+	}
+}

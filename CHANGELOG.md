@@ -8,10 +8,16 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [0.1.1] - 2026-12-30
 
+### Deprecated
+
+- The `Version` constant, which stays at `0.1.0`. Read the module version from Go's build information
+  (`runtime/debug.ReadBuildInfo`) or with `go list -m`. A later breaking release removes it.
+
 ### Fixed
 
 - Declare the BSD-2-Clause licence of the adapted selector and entity code next to MIT, and ship its
   text in `LICENSES/`. The copyright notice was already in `NOTICE`.
+- `mjml -version` prints the version Go recorded when it built the command.
 
 ## [0.1.0] - 2026-12-30
 
