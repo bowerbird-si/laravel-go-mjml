@@ -40,7 +40,7 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 			break
 		}
 		if t.kind != html.ElementNode {
-			if t.kind != html.TextNode || t.data != "" {
+			if t.kind != html.TextNode || t.data != "" || o.Version == 7 {
 				parent.AppendChild(&html.Node{Type: t.kind, Data: t.data})
 			}
 			continue

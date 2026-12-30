@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Options describes the parser and serializer settings chosen by the MJML pipeline.
@@ -32,6 +33,7 @@ type scanner struct {
 	Options
 	input, special, base string
 	trailing             string
+	pending, resumed     bool
 }
 
 func space(c byte) bool    { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' }
@@ -49,39 +51,55 @@ func (s *scanner) tag(v string) string {
 	return v
 }
 func (s *scanner) text(n int, decode bool) token {
-	v := s.input[:n]
+	input := s.input
+	v := input[:n]
 	s.input = s.input[n:]
 	if decode && s.Decode {
 		if s.Version == 7 && s.base != "" && strings.Contains(v, "&") {
-			// Version 7 resumes its previous raw-text state after the first
-			// entity following a special closing tag.
+			// In v7 the entity state returns to the previous raw-text
+			// sequence, even immediately after the matching end tag.
+			i := strings.IndexByte(v, '&')
+			end := i + 1
+			for end < len(v) && (v[end]|32 >= 'a' && v[end]|32 <= 'z' || v[end] >= '0' && v[end] <= '9' || v[end] == '#') {
+				end++
+			}
+			if end < len(v) && v[end] == ';' {
+				end++
+			}
+			if i+1 < len(v) && v[i+1] != '#' {
+				_, _, length := reference(v[i:], false, false, 7)
+				end = i + length
+			}
+			decoded := unescape(v[:end], false, false, 7)
+			if !s.resumed && end < len(v) && (space(v[end]) || v[end] == '>') {
+				if decoded == v[:end] {
+					decoded = beforeSequence(input[:end], len(s.base)+2)
+				}
+				_, s.input, _ = strings.Cut(input[end:], ">")
+				return token{kind: html.TextNode, data: decoded}
+			}
+			s.resumed = true
 			s.special = s.base
 			if s.base != "title" {
-				i := strings.IndexByte(v, '&')
-				end := i + 1
-				for end < len(v) && (v[end]|32 >= 'a' && v[end]|32 <= 'z' || v[end] >= '0' && v[end] <= '9' || v[end] == '#') {
-					end++
-				}
-				if end < len(v) && v[end] == ';' {
-					end++
-				}
-				decoded := unescape(v[:end], false, false, 7)
-				if end < len(v) && (space(v[end]) || v[end] == '>') {
-					if k := strings.IndexByte(v[end:], '>'); k >= 0 {
-						if decoded == v[:end] {
-							decoded = ""
-						}
-						s.special = ""
-						s.input = v[end+k+1:] + s.input
-						return token{kind: html.TextNode, data: decoded}
-					}
-				}
 				return token{kind: html.TextNode, data: decoded + v[end:]}
 			}
 		}
 		v = unescape(v, s.XML, false, s.Version)
 	}
 	return token{kind: html.TextNode, data: v}
+}
+
+// The tokenizer indexes JavaScript strings in UTF-16 code units.
+func beforeSequence(v string, units int) string {
+	for units > 0 && len(v) > 0 {
+		c, n := utf8.DecodeLastRuneInString(v)
+		v = v[:len(v)-n]
+		units--
+		if c > 0xffff {
+			units--
+		}
+	}
+	return v
 }
 func (s *scanner) next() token {
 	for len(s.input) > 0 {
@@ -98,12 +116,17 @@ func (s *scanner) next() token {
 				end := i + 2 + len(name)
 				if end < len(v) && v[i+1] == '/' && strings.EqualFold(v[i+2:end], name) && (space(v[end]) || v[end] == '>') {
 					if i != 0 {
-						return s.text(i, name == "title")
+						s.resumed = true
+						t := s.text(i, name == "title")
+						s.resumed = false
+						s.special = ""
+						return t
 					}
 					return s.closeTag()
 				}
 				i++
 			}
+			s.resumed = true
 			return s.text(len(v), name == "title")
 		}
 		if len(v) == 1 || v[0] != '<' {
@@ -129,7 +152,8 @@ func (s *scanner) next() token {
 			return s.text(i+1, true)
 		}
 	}
-	if s.trailing != "" {
+	if s.pending {
+		s.pending = false
 		v := s.trailing
 		s.trailing = ""
 		return token{kind: html.TextNode, data: v}
@@ -140,6 +164,10 @@ func (s *scanner) declaration() token {
 	v := s.input
 	s.input = ""
 	if strings.HasPrefix(v, "<!--") {
+		if s.Version == 7 && s.base != "" {
+			s.base = "-->"
+			s.resumed = true
+		}
 		j := strings.Index(v[2:], "-->")
 		if j < 0 {
 			return token{kind: html.CommentNode, data: v[4:]}
@@ -148,6 +176,10 @@ func (s *scanner) declaration() token {
 		return token{kind: html.CommentNode, data: v[4:max(4, j+2)]}
 	}
 	if len(v) >= 9 && strings.EqualFold(v[:9], "<![CDATA[") {
+		if s.Version == 7 && s.base != "" {
+			s.base = "]]>"
+			s.resumed = true
+		}
 		data, rest, _ := strings.Cut(v[9:], "]]>")
 		s.input = rest
 		if s.XML || s.CDATA {
@@ -203,8 +235,12 @@ func (s *scanner) closeTag() token {
 	if j == len(v) {
 		return token{}
 	}
-	if s.Version >= 9 && !strings.Contains(v[j:], ">") {
-		s.trailing = v[len(v)-1:]
+	if !strings.Contains(v[j:], ">") {
+		s.pending = true
+		if s.Version >= 9 {
+			_, size := utf8.DecodeLastRuneInString(v)
+			s.trailing = v[len(v)-size:]
+		}
 	}
 	_, s.input, _ = strings.Cut(v[j:], ">")
 	return token{kind: html.ElementNode, data: s.tag(v[i:j]), slash: true}
@@ -221,7 +257,7 @@ func (s *scanner) openTag() token {
 	if i == len(v) {
 		if !s.XML {
 			for _, special := range []string{"script", "style", "title", "textarea", "xmp"} {
-				if strings.HasPrefix(special, strings.ToLower(v[1:])) {
+				if (special != "textarea" || s.Version >= 9) && (special != "xmp" || s.Version >= 10) && strings.HasPrefix(special, strings.ToLower(v[1:])) {
 					return token{kind: html.TextNode, data: v[1:]}
 				}
 			}
@@ -262,6 +298,7 @@ func (s *scanner) openTag() token {
 				}
 			}
 			s.base = s.special
+			s.resumed = false
 			if numericKeys {
 				slices.SortStableFunc(t.attrs, func(a, b html.Attribute) int { return cmp.Compare(arrayIndex(a.Key), arrayIndex(b.Key)) })
 			}
