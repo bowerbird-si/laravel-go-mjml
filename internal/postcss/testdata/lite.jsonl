@@ -1,0 +1,58 @@
+{"css":"a:nth-child(2n + 1){x  : calc( 2 * var(--x, 1px) ) ;margin\n: \r\nvar( --a , rgb(1,2,3) ) ;\n  :\r\n/*note*/  ;}","error":"<css input>: Unknown word   "}
+{"css":"/*a*/\n*][\"(京","error":"<css input>:2:4: Unclosed string"}
+{"css":"[foo=\"a,b\"] {x /*a*/1px  2px / 3px\n;}","error":"<css input>:1:14: Unknown word x"}
+{"css":"div a/*!b*/{margin  /*!b*/,a\"'京}🙃  ;\nmargin\r\n: \"a;b\";x/*!b*/:\n ;}","error":"<css input>:1:13: Unknown word margin"}
+{"css":"@import 'x';/*a*/","raw":"@import 'x';/*a*/","want":"@import 'x';"}
+{"css":"\t'🙃@=c*b\r\f","error":"<css input>:1:2: Unclosed string"}
+{"css":"@font-face{a:nth-child(2n + 1)  {width\n: /*!b*//*note*/  ;\nx :  12.5px  ;\ncolor:\r\n/*note*/\t;\n}}@import 'x';a:nth-child(2n + 1) {(京*\n0b  \n! IMPORTANT;@\f\t: \n:\"};}","error":"<css input>:9:2: Unclosed string"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"@import 'x';a:nth-child(2n + 1)/*!b*/{\\\t!*/!b..\n \r\n  ;\n}a:nth-child(2n + 1)/*a*/{color\r\n:/*a*/! IMPORTANT  ;\n--x\r\n:  /*note*/ }","error":"<css input>:1:39: Unknown word \\"}
+{"css":"@media screen{*{width :  calc( 2 * var(--x, 1px) )\t;}}@import 'x';","raw":"@media screen{*{width :  calc( 2 * var(--x, 1px) )\t;}}@import 'x';","want":"@media screen{*{width:calc(2 * var(--x, 1px))}}@import 'x';"}
+{"css":"@font-face{[foo=\"a,b\"] {color\t \r\n  \t;x  : var( --a , rgb(1,2,3) )\n;--x: ! IMPORTANT\t;\n}}a:nth-child(2n + 1){margin/*a*/:  /*note*/;\n}","error":"<css input>:1:25: Unknown word color"}
+{"css":"@supports (a:b){\"\"]\f!}\t{\t/*!b*/: /*a*/12.5px\nwidth  : c*/[\t!b]0 /*!b*/c}00\\\r*:\t:  \"a;b\";\n}}@media screen{[foo=\"a,b\"]/*a*/{margin :/*!b*/12.5px/*a*/;\n}}","error":"<css input>:1:17: Unknown word \"\""}
+{"css":"[foo=\"a,b\"]{--x :\nurl( img.jpg )\n;}@page{div a {x  : /*a*/red !important\n;}}a\t,c['}","error":"<css input>:4:9: Unclosed string"}
+{"css":"div a{margin\t \tcalc( 2 * var(--x, 1px) );}@;🙃)","error":"<css input>:1:7: Unknown word margin"}
+{"css":"a:nth-child(2n + 1)\r\n{\r@\\\t:   calc( 2 * var(--x, 1px) )/*!b*/--x/*!b*/:\r\n  ;width\t \t12.5px\n}@import 'x';","error":"<css input>:2:3: At-rule without name"}
+{"css":"@supports (a:b){.x, #y:hover/*!b*/{x:  /*note*/\r\n;\nmargin :\t\"a;b\" ;}}","raw":"@supports (a:b){.x, #y:hover/*!b*/{x:  /*note*/\r\n;\nmargin :\t\"a;b\" ;}}","want":"@supports (a:b){.x, #y:hover{margin:\"a;b\"}}"}
+{"css":"/*a*/'/🙃}\t=]京/@font-face{[@;:\t{color :/*!b*/! IMPORTANT  ;--x\t: calc( 2 * var(--x, 1px) ) ;}}","error":"<css input>:1:6: Unclosed string"}
+{"css":"@page{[foo=\"a,b\"]  {width/*!b*/:\t/\r)\\**.c\"{\r\n--x\n: ;x   url(\"data:x;a=b\")/*!b*/;}}div a {margin/*a*/:\n/*note*/\n}@import 'x';","error":"<css input>:3:23: Unclosed string"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"@import 'x';/*a*/","raw":"@import 'x';/*a*/","want":"@import 'x';"}
+{"css":"div a {margin: /*!b*/url( img.jpg )/*!b*/width/*a*/:\n/*note*/\nx\r\n:var( --a , rgb(1,2,3) )\r\n;}@media screen{\\\\🙃( {color  /*!b*/! IMPORTANT\n;}}[foo=\"a,b\"]/*!b*/{color  : /*!b*/}","error":"<css input>:1:47: Missed semicolon"}
+{"css":"}*/*!b*/{x/*!b*/:! IMPORTANT\n;\n}div a{color  :  1px  2px / 3px/*!b*/;}","error":"<css input>:1:1: Unexpected }"}
+{"css":"@import 'x';@import 'x';","raw":"@import 'x';@import 'x';","want":"@import 'x';@import 'x';"}
+{"css":"@page{div a\r\n{margin\t:calc( 2 * var(--x, 1px) )\r\n;@*\r{\r\"🙃@@\t:\nvar( --a , rgb(1,2,3) )/*a*/;x  :/*!b*//*note*/ ;\n}}@supports (a:b){.x, #y:hover  {color/*a*/ /*!b*/  /*a*/;\n--x :  12.5px ;}}@import 'x';","error":"<css input>:3:7: Unclosed string"}
+{"css":"@font-face{*\t{margin : var( --a , rgb(1,2,3) ) ;\nmargin :  url(\"data:x;a=b\") ;}}","raw":"@font-face{*\t{margin : var( --a , rgb(1,2,3) ) ;\nmargin :  url(\"data:x;a=b\") ;}}","want":"@font-face{*{margin:var( --a,rgb(1,2,3) );margin:url(\"data:x;a=b\")}}"}
+{"css":"@media screen{a:nth-child(2n + 1){margin/*!b*/:   /*a*/;\nwidth   \t ;}}","error":"<css input>:2:1: Unknown word width"}
+{"css":"/*a*/@@supports (a:b){.x, #y:hover  {a*\r(.京c🙃//*!b*/   red !important/*!b*/--x\n /*!b*/12.5px\twidth  :   ! IMPORTANT  }}","error":"<css input>:1:41: Unclosed bracket"}
+{"css":"@font-face{[foo=\"a,b\"]{--x  :\r\n1px  2px / 3px\r\n;x: 12.5px  ;}}/*a*/@import 'x';","raw":"@font-face{[foo=\"a,b\"]{--x  :\r\n1px  2px / 3px\r\n;x: 12.5px  ;}}/*a*/@import 'x';","want":"@font-face{[foo=\"a,b\"]{--x:1px 2px/3px;x:12.5px}}@import 'x';"}
+{"css":"@import 'x';@supports (a:b){a:nth-child(2n + 1) {margin : \t12.5px\n;}}","raw":"@import 'x';@supports (a:b){a:nth-child(2n + 1) {margin : \t12.5px\n;}}","want":"@import 'x';@supports (a:b){a:nth-child(2n + 1){margin:12.5px}}"}
+{"css":"\f/}'\\\r\n{--x :\n\"a;b\"\t;}[foo=\"a,b\"]\t{[=\n]\":;.=0:     }","error":"<css input>:1:2: Unknown word /"}
+{"css":"@import 'x';\\(0)\n;]🙃/,:*{:\"/*a*/: red !important/*!b*/x  1px  2px / 3px }","error":"<css input>:1:13: Unknown word \\("}
+{"css":"@import 'x';*\f\n\f,(('0\r","error":"<css input>:2:5: Unclosed string"}
+{"css":")@]ac.c= {x :1px  2px / 3px/*!b*/}/*a*/","raw":")@]ac.c= {x :1px  2px / 3px/*!b*/}/*a*/","want":")@]ac.c={x:1px 2px/3px/*!b*/}"}
+{"css":"*/*a*/{color   ! IMPORTANT\n;\n]b/*!b*/ \r\n1px  2px / 3px/*a*/;}","error":"<css input>:1:8: Unknown word color"}
+{"css":"(!c[=/{\t","error":"<css input>:1:1: Unclosed bracket"}
+{"css":"/*a*/[foo=\"a,b\"]{x  :\t12.5px/*a*/;}","raw":"/*a*/[foo=\"a,b\"]{x  :\t12.5px/*a*/;}","want":"[foo=\"a,b\"]{x:12.5px}"}
+{"css":"@import 'x';@import 'x';/*a*/","raw":"@import 'x';@import 'x';/*a*/","want":"@import 'x';@import 'x';"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"[foo=\"a,b\"]\t{--x\n: /*note*//*!b*/0,\n=\\(( : /*a*/! IMPORTANT/*!b*/;}","error":"<css input>:3:4: Unclosed bracket"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"@import 'x';@media screen{div a\r\n{;b京]0京:\ncalc( 2 * var(--x, 1px) )/*!b*/;--x/*!b*/: /*a*/1px  2px / 3px/*a*/}}","raw":"@import 'x';@media screen{div a\r\n{;b京]0京:\ncalc( 2 * var(--x, 1px) )/*!b*/;--x/*!b*/: /*a*/1px  2px / 3px/*a*/}}","want":"@import 'x';@media screen{div a{;b京]0京:calc(2 * var(--x, 1px))/*!b*/;--x:1px 2px/3px}}"}
+{"css":"div a {margin    \"a;b\"  }div a  {,/*!b*/:\r\nred !important\n;}/*a*/","error":"<css input>:1:8: Unknown word margin"}
+{"css":"@font-face{.x, #y:hover\r\n{;'/京b':  \"a;b\" ;margin :\nvar( --a , rgb(1,2,3) );\nx  /*!b*/calc( 2 * var(--x, 1px) )\t}}","error":"<css input>: Unknown word  "}
+{"css":"\r\t (\f\\:","error":"<css input>:1:4: Unclosed bracket"}
+{"css":"!]}[","error":"<css input>:1:1: Unknown word !"}
+{"css":"/*a*/c京\r🙃京a);京{@\n{x/*!b*/: \r\n1px  2px / 3px/*!b*/margin:/*a*/calc( 2 * var(--x, 1px) );x\t:\n! IMPORTANT\r\n;}/*a*/","error":"<css input>:1:6: Unknown word c京"}
+{"css":"@import 'x';","raw":"@import 'x';","want":"@import 'x';"}
+{"css":"/*a*//*a*/div a\n{--x\r\n calc( 2 * var(--x, 1px) )\n;\nx\t \nred !important/*!b*/; }\t\t\t;=!@bc/*a*/:\turl( img.jpg )/*a*/}","error":"<css input>:2:2: Unknown word --x"}
+{"css":"div a/*!b*/{--x :  calc( 2 * var(--x, 1px) )\t=])b]/.!\\  \nurl( img.jpg )  ;}/*a*/@import 'x';","raw":"div a/*!b*/{--x :  calc( 2 * var(--x, 1px) )\t=])b]/.!\\  \nurl( img.jpg )  ;}/*a*/@import 'x';","want":"div a{--x:calc(2 * var(--x, 1px)) =])b]/.!\\ url(img.jpg)}@import 'x';"}
+{"css":"\\/*a*/[foo=\"a,b\"]\t{--x\t:\turl( img.jpg )/*a*/--x\r\n:\t ;}","raw":"\\/*a*/[foo=\"a,b\"]\t{--x\t:\turl( img.jpg )/*a*/--x\r\n:\t ;}","error":"Unexpected '/'. Escaping special characters with \\ may help."}
+{"css":"@supports (a:b){[foo=\"a,b\"] {--x :  \n \t], 京\\'/*a*/--x/*!b*/:red !important width\t:/*a*/url( img.jpg )  ;}}","raw":"@supports (a:b){[foo=\"a,b\"] {--x :  \n \t], 京\\'/*a*/--x/*!b*/:red !important width\t:/*a*/url( img.jpg )  ;}}","want":"@supports (a:b){[foo=\"a,b\"]{--x:],京\\'/*a*/--x/*!b*/:red !important width:/*a*/url(img.jpg)}}"}
+{"css":"/*a*/a:nth-child(2n + 1)/*!b*/{color : 12.5px }a:nth-child(2n + 1) {color/*!b*/: \t a!/\f\\/*!b*/   calc( 2 * var(--x, 1px) )\t;\n}","raw":"/*a*/a:nth-child(2n + 1)/*!b*/{color : 12.5px }a:nth-child(2n + 1) {color/*!b*/: \t a!/\f\\/*!b*/   calc( 2 * var(--x, 1px) )\t;\n}","want":"a:nth-child(2n + 1){color:12.5px}a:nth-child(2n + 1){color:a!/\\/*!b*/calc(2 * var(--x, 1px))}"}
+{"css":"a:nth-child(2n + 1){color :/*!b*/c\\,\t\r\f/*!b*/;width :  12.5px }@import 'x';/*a*/","raw":"a:nth-child(2n + 1){color :/*!b*/c\\,\t\r\f/*!b*/;width :  12.5px }@import 'x';/*a*/","want":"a:nth-child(2n + 1){color:c\\, /*!b*/;width:12.5px}@import 'x';"}
+{"css":"/*a*/*  {color/*a*/: red !important;margin : \f\\;\n]}* \t\n\\🙃c京!/*!b*/:/*a*/12.5px  ;}","error":"<css input>:3:3: Unknown word \ude43c京"}
+{"css":"\n \\\n/*a*/a:nth-child(2n + 1) {京 ,,京] :    ;color\t:/*!b*/var( --a , rgb(1,2,3) );}","raw":"\n \\\n/*a*/a:nth-child(2n + 1) {京 ,,京] :    ;color\t:/*!b*/var( --a , rgb(1,2,3) );}","want":"\\\n/*a*/a:nth-child(2n + 1){color:var( --a,rgb(1,2,3) )}"}
+{"css":"/*a*/@page{[foo=\"a,b\"]\r\n{margin\n:/*a*/url(\"data:x;a=b\");margin : \"a;b\" ,*/\n\n\n    url( img.jpg )/*!b*/}}/*a*/","raw":"/*a*/@page{[foo=\"a,b\"]\r\n{margin\n:/*a*/url(\"data:x;a=b\");margin : \"a;b\" ,*/\n\n\n    url( img.jpg )/*!b*/}}/*a*/","want":"@page{[foo=\"a,b\"]{margin:url(\"data:x;a=b\");margin:\"a;b\",*/url(img.jpg)/*!b*/}}"}
+{"css":"/*a*/*:b=*)","raw":"/*a*/*:b=*)","want":":b=*)"}
