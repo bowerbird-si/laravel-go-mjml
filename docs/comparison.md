@@ -126,6 +126,23 @@ Set `MAIL_VOCABULARY=1` on the main comparison command to include both 20,000-do
 
 The separate `edges.cjs` set covers 36 inputs, including unfinished markup, whitespace, standalone carousel images, template declarations, SVG, JavaScript and JSON. All 324 combinations of input, validation level and output mode matched.
 
+## Tokenization and damaged documents
+
+The parser uses htmlparser2 9 token boundaries with entity decoding disabled, case-sensitive attributes, CDATA text and explicit self-closing tags. The comparison command includes 603 checks in `tokenizer.cjs`. They cover all 31 components inside a head without a body, short comments, legacy HTML elements, attribute separators, closing tags and embedded JSON and SVG.
+
+Set `MIXED_TAGS=1` on the main comparison command to generate three batches of 20,000 documents. Each batch uses four seeds starting at 651022013 and spaced 1000003 apart. The full vocabulary combines HTML, scripts, CSS, SVG and mail merge expressions. The simple variant omits selected legacy elements and unusual comment endings. The third variant makes one to four random edits to each full-vocabulary document.
+
+Set `DAMAGED=1` on the public corpus command to run four more groups of 10,000 documents. Each document receives one to six edits, including deletion, duplication and changes to tag delimiters. Output modes rotate independently of validation levels so all nine combinations occur. The first run matched 39,997 of 40,000. Two diagnostic line numbers differed after whitespace inside closing tags. One CSS comment remained between selectors. All three matched after the fixes.
+
+The table counts exact matches by output mode. Each cell gives the number without diagnostics followed by the number with diagnostics or a thrown error.
+
+| Generator | Default | Beautified | Minified | Exact |
+| --- | ---: | ---: | ---: | ---: |
+| Full | 2,429 / 4,239 | 2,304 / 4,364 | 1,129 / 5,535 | 20,000 |
+| Simple | 2,377 / 4,291 | 2,272 / 4,396 | 1,084 / 5,580 | 20,000 |
+| Edited mail | 1,969 / 4,699 | 1,840 / 4,828 | 855 / 5,809 | 20,000 |
+| Edited public fixtures | 5,896 / 7,438 | 5,881 / 7,452 | 5,845 / 7,488 | 40,000 |
+
 ## Second HTML vocabulary
 
 Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. The table counts byte-for-byte matches.

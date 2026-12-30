@@ -4,7 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { once } = require('node:events')
 const shard = process.argv[4]
-const compile = shard === undefined ? require('mjml') : require('../bounded.cjs')
+const compile =
+  shard === undefined ? require('mjml') : require('../bounded.cjs')
 const damage = require('./damage.cjs')
 const beautify = require('js-beautify')
 const tags = require('mjml-preset-core').components.map((c) => c.getTagName())
