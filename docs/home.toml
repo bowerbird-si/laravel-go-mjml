@@ -1,4 +1,4 @@
-tagline = "Compile MJML email templates in Go"
+tagline = "Compile responsive MJML email templates in Go"
 lead = "Render responsive HTML, validate a template or prepare a Laravel mailable. The compiler runs in your Go process. It accepts a string or a component tree."
 install = "go get github.com/bowerbird-si/laravel-go-mjml@v0.1.0"
 
