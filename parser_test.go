@@ -36,7 +36,7 @@ func TestValidation(t *testing.T) {
 
 func TestIncludes(t *testing.T) {
 	src := `<mjml><mj-body><mj-include path="dir/a"/></mj-body></mjml>`
-	o := Options{Partials: map[string]string{"dir/a": `<mj-include path="../style" type="css" css-inline="inline"/><mj-include path="b" type="html"/>`, "style": "p{}", "dir/b": "<b>hi</b>"}}
+	o := Options{FailOnDeniedInclude: true, Partials: map[string]string{"dir/a": `<mj-include path="../style" type="css" css-inline="inline"/><mj-include path="b" type="html"/>`, "style": "p{}", "dir/b": "<b>hi</b>"}}
 	root, _, err := Parse(src, o)
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +132,13 @@ func TestPartialBytes(t *testing.T) {
 func TestExpansionBudget(t *testing.T) {
 	src := `<mjml><mj-head><mj-attributes><mj-class name="a" css-class="` + strings.Repeat("x", 8192) + `"/></mj-attributes></mj-head><mj-body><mj-section mj-class="` + strings.Repeat("a ", 1024) + `"/></mj-body></mjml>`
 	if _, err := Compile(src, Options{Limits: Limits{MaxOutput: 32768}}); !errors.Is(err, ErrLimit) {
+		t.Fatal(err)
+	}
+}
+
+func TestDeniedComment(t *testing.T) {
+	r, err := Compile(`<mjml><mj-body><mj-include path="../x"/></mj-body></mjml>`, Options{ValidationLevel: "strict", Loader: func(string) (string, error) { t.Fatal("unexpected loader call"); return "", nil }})
+	if err != nil || !strings.Contains(r.HTML, "<!-- mj-include denied -->") {
 		t.Fatal(err)
 	}
 }

@@ -73,6 +73,7 @@ func run(args []string, in io.Reader, out, diagnostics io.Writer) error {
 		o.ActualPath = file.Name()
 	}
 	if root != "" {
+		o.FailOnDeniedInclude = true
 		dir, err := os.OpenRoot(root)
 		if err != nil {
 			return err

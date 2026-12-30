@@ -66,7 +66,7 @@ type Options struct {
 	// FilePath names a directory in the loader namespace. IncludePath lists additional allowed directories.
 	FilePath                                           string
 	IncludePath                                        []string
-	IgnoreIncludes                                     bool
+	IgnoreIncludes, FailOnDeniedInclude                bool
 	Presets                                            []map[string]Component
 	JuicePreserveTags                                  []Delimiters
 	SocialIconOrigin                                   string
@@ -213,6 +213,10 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			if tag == "mj-include" {
 				if parent != nil && !p.IgnoreIncludes && (p.Loader != nil || p.Partials != nil) {
 					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
+						if err == errDenied && !p.FailOnDeniedInclude {
+							parent.node.Children = append(parent.node.Children, &Node{Tag: "mj-raw", File: file, Line: ln, Content: "<!-- mj-include denied -->", Attributes: Attributes{}})
+							continue
+						}
 						return nil, err
 					}
 				}
@@ -331,6 +335,8 @@ func head(root *Node) *Node {
 	return h
 }
 
+var errDenied = fmt.Errorf("include denied: %w", fs.ErrInvalid)
+
 func (p *parser) include(a Attributes, file string, depth int, root, parent *Node, css *[]*Node) error {
 	if p.Limits.MaxIncludes <= 0 || len(p.active) >= p.Limits.MaxIncludeDepth {
 		return fmt.Errorf("%w: includes", ErrLimit)
@@ -345,7 +351,7 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 		name = v
 	}
 	if name == "" || path.IsAbs(name) || strings.ContainsAny(name, "\\:\x00%") {
-		return fs.ErrInvalid
+		return errDenied
 	}
 	base := path.Dir(file)
 	if file == "." && p.FilePath != "" {
@@ -359,11 +365,11 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 			ok = ok || allowed(dir)
 		}
 		if !ok {
-			return fs.ErrInvalid
+			return errDenied
 		}
 	}
 	if name == "." || !fs.ValidPath(name) {
-		return fs.ErrInvalid
+		return errDenied
 	}
 	if p.active[name] {
 		//lint:ignore ST1005 Keep the exact upstream diagnostic.

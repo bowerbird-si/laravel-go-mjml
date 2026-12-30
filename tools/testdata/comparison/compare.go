@@ -19,6 +19,9 @@ func main() {
 	for sc.Scan() {
 		var c struct {
 			Source, HTML, Error string
+			Partials            map[string]string
+			Base                string
+			Allowed             []string
 			Errors              []mjml.Diagnostic
 			Options             struct {
 				PrinterSupport                                     bool
@@ -33,6 +36,9 @@ func main() {
 			panic(err)
 		}
 		o := mjml.Options{Minify: c.Options.Minify, Beautify: c.Options.Beautify, SanitizeStyles: c.Options.SanitizeStyles, AllowMixedSyntax: c.Options.AllowMixedSyntax, TemplateSyntax: c.Options.TemplateSyntax, MinifyOptions: c.Options.MinifyOptions, PrinterSupport: c.Options.PrinterSupport, ValidationLevel: c.Options.ValidationLevel, DropComments: c.Options.KeepComments != nil && !*c.Options.KeepComments, NewID: func() string { return "4444444444444444" }}
+		o.Partials = c.Partials
+		o.FilePath = c.Base
+		o.IncludePath = c.Allowed
 		o.Components = map[string]mjml.Component{"mj-head-component-with-function-style": {Ending: true, HeadStyle: func(bp string) string {
 			return "\n        @media only screen and (max-width:" + bp + ") {\n          h1 {\n            font-size: 20px;\n          }\n        }\n      "
 		}}}

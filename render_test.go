@@ -139,7 +139,7 @@ func BenchmarkSections(b *testing.B) {
 
 func TestPresetsAndRoots(t *testing.T) {
 	src := `<mjml><mj-body><mj-include path="../shared/intro"/></mj-body></mjml>`
-	o := Options{FilePath: "mail", Partials: map[string]string{"shared/intro": "<headline>Intro</headline>"}, Presets: []map[string]Component{{"headline": {Ending: true, Parents: []string{"mj-body"}, Render: func(c Context) (string, error) { return "<h1>" + c.Node.Content + "</h1>", nil }}}}}
+	o := Options{FailOnDeniedInclude: true, FilePath: "mail", Partials: map[string]string{"shared/intro": "<headline>Intro</headline>"}, Presets: []map[string]Component{{"headline": {Ending: true, Parents: []string{"mj-body"}, Render: func(c Context) (string, error) { return "<h1>" + c.Node.Content + "</h1>", nil }}}}}
 	if _, err := Compile(src, o); !errors.Is(err, os.ErrInvalid) {
 		t.Fatal(err)
 	}
