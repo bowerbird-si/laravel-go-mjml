@@ -96,8 +96,8 @@ func (r *renderer) element(n *Node, parent string) *element {
 }
 
 func (e *element) children(width string, wrap func(*element) string) string {
-	var b strings.Builder
-	count := 0
+	var children []string
+	size, count := 0, 0
 	for _, n := range e.Children {
 		if n.Tag != "mj-raw" {
 			count++
@@ -130,13 +130,17 @@ func (e *element) children(width string, wrap func(*element) string) string {
 		} else {
 			s = c.render()
 		}
-		if len(s) > e.Limits.MaxOutput-b.Len() || !e.charge(len(s)/16) {
+		if len(s) > e.Limits.MaxOutput-size || !e.charge(len(s)/16) {
 			e.err = ErrLimit
 			return ""
 		}
-		b.WriteString(s)
+		if len(e.Children) == 1 {
+			return s
+		}
+		size += len(s)
+		children = append(children, s)
 	}
-	return b.String()
+	return strings.Join(children, "")
 }
 
 func (e *element) render() string {
@@ -235,7 +239,7 @@ func renderDocument(root *Node, res Result, o Options) (Result, error) {
 			return res, err
 		}
 	}
-	s = mergeConditions.ReplaceAllString(s, "")
+	s = mergeOutlook(s)
 	if len(s) > o.Limits.MaxOutput {
 		return res, ErrLimit
 	}
@@ -363,14 +367,111 @@ func (e *element) box() float64 { return intVal(e.width) - e.a.horizontal() }
 const padding = "padding padding-top padding-right padding-bottom padding-left"
 const table = ` border="0" cellpadding="0" cellspacing="0" role="presentation"`
 
-var mergeConditions = regexp.MustCompile(`<!\[endif]-->\s*<!--\[if mso \| IE]>`)
-var conditional = regexp.MustCompile(`(?s)(<!--\[if\s[^\]]+]>)(.*?)(<!\[endif]-->)`)
 var gapSpace = regexp.MustCompile(`(?m)(^|>)\s+(<|$)`)
 var spaces = regexp.MustCompile(`\s{2,}`)
 
+const endCondition = "<![endif]-->"
+
+func htmlSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' }
+
+// Merge adjacent conditional tables without copying a document that has none.
+func mergeOutlook(s string) string {
+	const start = "<!--[if mso | IE]>"
+	var out strings.Builder
+	last := 0
+	for pos := 0; pos < len(s); {
+		k := strings.Index(s[pos:], endCondition)
+		if k < 0 {
+			break
+		}
+		k += pos
+		pos = k + len(endCondition)
+		for pos < len(s) && htmlSpace(s[pos]) {
+			pos++
+		}
+		if strings.HasPrefix(s[pos:], start) {
+			if out.Len() == 0 {
+				out.Grow(len(s))
+			}
+			out.WriteString(s[last:k])
+			pos += len(start)
+			last = pos
+		}
+	}
+	if last == 0 {
+		return s
+	}
+	out.WriteString(s[last:])
+	return out.String()
+}
+
+// Conditional comments normally contain generated tags separated by whitespace.
+// Fall back to the multiline whitespace rules for free-form text between tags.
+func conditionalContent(b *strings.Builder, s string) {
+	start := 0
+	for i := 0; i < len(s); {
+		if !htmlSpace(s[i]) {
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(s) && htmlSpace(s[j]) {
+			j++
+		}
+		if (i == 0 || s[i-1] == '>') && (j == len(s) || s[j] == '<') {
+			b.WriteString(s[start:i])
+			start = j
+		} else if strings.IndexByte(s[i:j], '\n') >= 0 {
+			b.WriteString(spaces.ReplaceAllString(gapSpace.ReplaceAllString(s[start:], "$1$2"), " "))
+			return
+		} else if j-i > 1 {
+			b.WriteString(s[start:i])
+			b.WriteByte(' ')
+			start = j
+		}
+		i = j
+	}
+	b.WriteString(s[start:])
+}
+
 func outlook(s string) string {
-	return conditional.ReplaceAllStringFunc(s, func(block string) string {
-		m := conditional.FindStringSubmatch(block)
-		return m[1] + spaces.ReplaceAllString(gapSpace.ReplaceAllString(m[2], "$1$2"), " ") + m[3]
-	})
+	const marker = "<!--[if"
+	var b strings.Builder
+	last := 0
+	for pos := 0; pos < len(s); {
+		k := strings.Index(s[pos:], marker)
+		if k < 0 {
+			break
+		}
+		pos += k + len(marker)
+		if pos >= len(s) || !htmlSpace(s[pos]) {
+			continue
+		}
+		end := strings.IndexByte(s[pos:], ']')
+		if end < 0 {
+			break
+		}
+		pos += end + 1
+		if end < 2 || pos == len(s) || s[pos] != '>' {
+			continue
+		}
+		pos++
+		closeAt := strings.Index(s[pos:], endCondition)
+		if closeAt < 0 {
+			break
+		}
+		closeAt += pos
+		if b.Len() == 0 {
+			b.Grow(len(s))
+		}
+		b.WriteString(s[last:pos])
+		conditionalContent(&b, s[pos:closeAt])
+		last = closeAt
+		pos = closeAt + len(endCondition)
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }

@@ -136,10 +136,20 @@ func (r *renderer) mediaTags() string {
 func (r *renderer) fontTags(content string) string {
 	var links, imports []string
 	var families strings.Builder
-	for _, chunk := range strings.Split(strings.ToLower(content), `"`) {
-		if i := strings.Index(chunk, "font-family:"); i >= 0 {
-			families.WriteString(chunk[i:])
-			families.WriteByte('\n')
+	// Only style fragments containing a family can trigger an import. Avoid
+	// allocating a lower-case copy of the complete body and a slice of fields.
+	for chunk := range strings.SplitSeq(content, `"`) {
+		for len(chunk) >= len("font-family:") {
+			i := strings.IndexByte(chunk, ':')
+			if i < 0 {
+				break
+			}
+			if i >= 11 && strings.EqualFold(chunk[i-11:i], "font-family") {
+				families.WriteString(strings.ToLower(chunk[i-11:]))
+				families.WriteByte('\n')
+				break
+			}
+			chunk = chunk[i+1:]
 		}
 	}
 	for _, css := range r.inline {
