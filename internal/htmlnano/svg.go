@@ -267,7 +267,7 @@ func svg(root *html.Node) (string, bool) {
 		root.Attr[i].Val = html.UnescapeString(a.Val)
 	}
 	for n := range root.Descendants() {
-		if n.Type == html.TextNode && !strings.HasPrefix(n.Data, "<![CDATA[") {
+		if n.Type == html.TextNode && !strings.Contains(n.Data, "<![CDATA[") {
 			n.Data = html.UnescapeString(n.Data)
 		}
 		for i, a := range n.Attr {
@@ -300,6 +300,23 @@ func svg(root *html.Node) (string, bool) {
 				}
 				if n.Parent.Data == "style" {
 					v = strings.TrimSuffix(strings.TrimPrefix(v, "<![CDATA["), "]]>")
+				}
+				// CDATA in a script is an XML section, including when it is
+				// surrounded by JavaScript line comments.
+				if n.Parent.Data == "script" {
+					for {
+						start, rest, found := strings.Cut(v, "<![CDATA[")
+						if !found {
+							break
+						}
+						body, end, closed := strings.Cut(rest, "]]>")
+						if !closed {
+							break
+						}
+						b.WriteString(svgTextEscape.Replace(start))
+						b.WriteString("<![CDATA[" + body + "]]>")
+						v = end
+					}
 				}
 				b.WriteString(svgTextEscape.Replace(v))
 				return
