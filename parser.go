@@ -140,6 +140,16 @@ func Parse(source string, o Options) (*Node, []Diagnostic, error) {
 	return root, issues, nil
 }
 
+// The parser may close an ending component implicitly when an unfinished
+// inner tag consumed its closing token. MJML slices the original source at
+// the last matching marker within the closing event, including at EOF.
+func (f *frame) finishLiteral(src string) {
+	content := src[f.start:]
+	if end := strings.LastIndex(content, "</"+f.tag); end >= 0 {
+		f.node.Content = strings.TrimSpace(content[:end])
+	}
+}
+
 type frame struct {
 	tag   string
 	node  *Node
@@ -170,10 +180,11 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 	for {
 		kind := z.Next()
 		raw := string(z.Raw())
-		pos, ln := offset, line
+		ln := line
 		offset += len(raw)
 		line += strings.Count(raw, "\n")
 		if kind == html.ErrorToken {
+			offset -= len(raw) // Only completed tokenizer events advance the closing index.
 			if z.Err() != io.EOF {
 				return nil, z.Err()
 			}
@@ -254,9 +265,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 			}
 			for _, f := range stack[i:] {
 				if f == literal {
-					if f.tag == tag {
-						f.node.Content = strings.TrimSpace(src[f.start:pos])
-					}
+					f.finishLiteral(src[:offset])
 					literal = nil
 				} else if f.node != nil {
 					f.node.Content = f.text.String()
@@ -266,7 +275,9 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 		}
 	}
 	for _, f := range stack {
-		if f.node != nil {
+		if f == literal {
+			f.finishLiteral(src[:offset])
+		} else if f.node != nil {
 			f.node.Content = f.text.String()
 		}
 	}

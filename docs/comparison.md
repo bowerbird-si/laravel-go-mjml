@@ -194,3 +194,7 @@ Build the same `tools/testdata/comparison/bench/speed.go` against each version o
 - For CSS, use literal template delimiters such as `{%` and `%}`. JavaScript regular expressions in Juice plugins have no corresponding runtime in this package. The standalone Go mail inliner rejected both comparison samples with external font stylesheets. This compiler implements the inlining step directly.
 - MJML delegates minification to htmlnano with cssnano and indentation to js-beautify. Go implements their MJML defaults and the switches in MinifyOptions. The legacy minifyCSS spelling and minifyCss map to MinifyCSS. A custom JavaScript plugin such as a function supplied in a cssnano preset must run outside the compiler.
 - The CLI accepts one file or stdin. Use an external watcher for rebuilds and a shell loop for batches. The Rust package uses a different compiler. Output and validation can differ between languages.
+
+## Ending components and template declarations
+
+The full comparison runs 207 inputs from `endings.cjs` in three modes. All 621 outputs, diagnostics and failure messages matched MJML 5.4.1. The inputs include unfinished HTML tags and attributes, comments, processing instructions, doctypes, table cells and standalone CSS template declarations. The reference leaves an ending component empty when an unterminated quoted attribute consumes the remainder of the document.

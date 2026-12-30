@@ -1,9 +1,14 @@
 // Feed the JSON lines from surface.cjs to record representative CI examples.
 const readline = require('node:readline')
 const wanted = new Set(
-  process.argv.includes('--interactions')
-    ? [0, 6, 14, 18, 22]
-    : [7, 17, 55, 136, 143, 280, 318, 367, 572, 7099],
+  process.argv.includes('--endings')
+    ? [
+        0, 1, 2, 3, 7, 17, 18, 19, 20, 42, 60, 80, 100, 120, 140, 160, 180, 200,
+        201, 202, 203, 205,
+      ]
+    : process.argv.includes('--interactions')
+      ? [0, 6, 14, 18, 22]
+      : [7, 17, 55, 136, 143, 280, 318, 367, 572, 7099],
 )
 ;(async () => {
   const groups = new Map()

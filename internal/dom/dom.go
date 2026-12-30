@@ -43,6 +43,18 @@ func Parse(src string, o Options, depthLimit int) (*html.Node, error) {
 			return nil, ErrLimit
 		}
 		t := scan.next()
+		// PostHTML ignores unregistered processing instructions. Its text
+		// callback appends to the previous string before whitespace collapse.
+		if o.SeparateRootText && t.kind == Directive {
+			if parts := strings.Fields(t.data); len(parts) == 0 || !strings.EqualFold(parts[0], "!doctype") {
+				continue
+			}
+			if parent != root {
+				flush()
+				text.WriteString("<" + t.data + ">")
+				continue
+			}
+		}
 		if t.kind == html.TextNode && (!t.emitEmpty || t.data != "" || text.Len() > 0) {
 			text.WriteString(t.data)
 			if o.SeparateRootText && parent == root {

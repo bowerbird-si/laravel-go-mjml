@@ -193,7 +193,7 @@ func TestImageSerialization(t *testing.T) {
 }
 
 func TestReferenceFormats(t *testing.T) {
-	for _, name := range []string{"surface", "interactions"} {
+	for _, name := range []string{"surface", "interactions", "endings"} {
 		t.Run(name, func(t *testing.T) { checkReferenceFormats(t, name) })
 	}
 }

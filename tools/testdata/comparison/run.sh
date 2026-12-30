@@ -25,6 +25,7 @@ node examples.cjs | ./check 49
 node attributes.cjs | ./check 851
 node options.cjs | ./check 16
 node interactions.cjs | ./check 75
+node endings.cjs | ./check 621
 node coverage.cjs > components.toml
 diff -u <(sed -n '/^# Component inventory/,$p' "$root/design/parity.toml" | tail -n +2) components.toml
 node all.cjs | ./all

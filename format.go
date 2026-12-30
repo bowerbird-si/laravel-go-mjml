@@ -24,6 +24,7 @@ type MinifyOptions struct {
 
 var ignoreMarker = regexp.MustCompile(`<!--\s*htmlmin:ignore\s*-->`)
 var ignorePair = regexp.MustCompile(`(?s)<!--\s*htmlmin:ignore\s*-->(.*?)<!--\s*htmlmin:ignore\s*-->`)
+var blockDeclaration = regexp.MustCompile(`sanitized[0-9]:[^;]*;`)
 var cssContext = regexp.MustCompile(`(?s)style="([^"]*)"|<style\b[^>]*>(.*?)</style\s*>`)
 var doctypeStart = regexp.MustCompile(`(?i)<!doctype\s`)
 
@@ -180,10 +181,15 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 			for _, pos := range re.FindAllStringIndex(raw, -1) {
 				before, after := raw[last:pos[0]], raw[pos[1]:]
 				token := raw[pos[0]:pos[1]]
+				property := strings.HasPrefix(strings.TrimLeft(after, " \t\n\r"), ":")
+				value := strings.Contains(before[strings.LastIndexAny(before, ";{")+1:], ":")
+				if !inline && !property && !value {
+					before = strings.TrimRight(before, " \t\n\r")
+				}
 				b.WriteString(before)
-				if strings.HasPrefix(strings.TrimSpace(after), ":") {
+				if property {
 					// A property name and its following value are restored as a pair.
-				} else if strings.Contains(before[strings.LastIndexAny(before, ";{")+1:], ":") {
+				} else if value {
 					// MJML protects a standalone value immediately following
 					// the colon. Nested expressions stay in CSS functions.
 					if !strings.HasSuffix(strings.TrimSpace(before), ":") {
@@ -197,6 +203,12 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 				} else {
 					block = true
 					d := syntax[j]
+					if !inline {
+						// Standalone stylesheet fragments are declarations during formatting.
+						b.WriteString("sanitized" + strconv.Itoa(j) + ":" + token[len(d.Prefix):len(token)-len(d.Suffix)] + ";")
+						last = pos[1] + len(after) - len(strings.TrimLeft(after, " \t\n\r"))
+						continue
+					}
 					token = d.Prefix + strings.TrimSpace(token[len(d.Prefix):len(token)-len(d.Suffix)]) + d.Suffix
 					if strings.HasPrefix(after, ";") {
 						pos[1]++
@@ -224,6 +236,15 @@ func (o Options) protect(s string) (string, func(string) string, error) {
 	}
 	re := regexp.MustCompile(prefix + `(\d+)END`)
 	return s, func(v string) string {
+		if block {
+			v = blockDeclaration.ReplaceAllStringFunc(v, func(m string) string {
+				j := int(m[9] - '0')
+				if j >= len(syntax) {
+					return m
+				}
+				return syntax[j].Prefix + m[11:len(m)-1] + syntax[j].Suffix
+			})
+		}
 		return re.ReplaceAllStringFunc(v, func(key string) string {
 			i, err := strconv.Atoi(key[len(prefix) : len(key)-3])
 			if err != nil || i >= len(tokens) {
