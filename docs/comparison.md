@@ -65,14 +65,20 @@ The comparison uses postcss-parser-tests 8.10.0, literal inputs from the PostCSS
 
 Run `bash tools/testdata/comparison/htmlnano/run.sh` to compare against htmlnano 3.3.1 with the options MJML passes. The comparison matched 136 upstream inputs and 100,000 generated inputs. It compares HTML bytes and error messages. Set `GOLDEN=1` to refresh 47 generated cases. The script also checks the attribute and SVG color tables against the pinned libraries.
 
-The generator extracts string inputs from the 13 enabled module suites. It runs each through the combined MJML configuration, including the CSS lite preset. It varies whitespace, comment removal, CSS minification and empty attribute removal independently on generated inputs. The SVG examples cover colors, attribute order, identifiers, empty paths, embedded styles and foreign objects. These measurements do not establish equivalence for arbitrary SVG geometry, scripts or SVG optimizer plugins.
+The generator extracts string inputs from the 13 enabled module suites. It runs each through the combined MJML configuration, including the CSS lite preset. It varies whitespace, comment removal, CSS minification and empty attribute removal independently on generated inputs.
 
 | Excluded assertions | Reason |
 | --- | --- |
 | CLI, configuration files, type checks, warnings, callbacks and plugin registration | MJML calls the in-memory processor with an options object. |
 | Custom, mergeScripts, mergeStyles, minifyConditionalComments, minifyJs, minifyUrls, removeAttributeQuotes, removeEmptyElements, removeOptionalTags, removeRedundantAttributes, removeUnusedCss and sortAttributes | The MJML configuration disables these modules or supplies an identity function. |
 | Other presets, custom processors, per-plugin settings and JavaScript object assertions | The same input strings run through the MJML configuration. |
-| Separate optimizer suites for SVGO, CSSO and their plugins | The counts cover HTML inputs from htmlnano, including its SVG integration tests. |
+| Independent CSSO configurations and plugins | SVG styles run in the SVG comparison below. |
+
+## Embedded SVG
+
+Run `bash tools/testdata/comparison/svgo/run.sh` to check the SVG optimizer. The script pins SVGO 4.1.0 at commit `5765cbe4e0a930dca648c6b81d335b1522cd7375` (MIT). It checks the element, attribute and default tables, then feeds 283 inputs from the default preset's plugin suites and 100,000 generated SVG fragments through htmlnano 3.3.1. All 100,283 comparisons matched. Set `GOLDEN=1` to refresh 32 generated inputs for Go tests.
+
+The reference uses htmlnano's safe preset with multiple passes. It disables group collapsing and shape conversion to paths. The original fixture expectations use different plugin settings, so the comparison uses the input of each fixture and records the output of the combined preset. The compiler tests also place SVG in the head, raw content, text and table cells. These include undeclared namespaces and references to IDs outside the SVG. The measurements cover these inputs and settings. They do not establish equivalence for arbitrary geometry, styles or scripts.
 
 ## HTML and CSS formatting
 
@@ -104,6 +110,14 @@ Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`.
 | Minify | 1,520 / 1,520 | 5,144 / 5,144 |
 
 Overall 18,749 of 20,000 matched. The remaining 1,251 differed only in JavaScript formatting (468 valid and 783 other inputs). The reference raised 695 TypeErrors, all matched as error strings. Ordered diagnostics and failure messages matched.
+
+## Malformed HTML, SVG and mail merge tags
+
+The full comparison command runs three additional sets against the official compiler.
+
+- `endings.cjs` checks unfinished tags, comments, declarations, processing instructions and style placeholders. It covers nine MJML elements and table cells. All 207 inputs matched in default, minified and beautified output (621 comparisons).
+- `svgo/documents.cjs` places 11 fragments in four positions with and without a namespace declaration. All 88 minified documents matched.
+- `dispatch.cjs` builds an SVG element hierarchy from the pinned SVGO tables. It tests each element and its attributes, then adds global events and shorthand properties. It also exercises malformed HTML, entities and mail merge tags in text, attributes, URLs and styles. The first run matched all 5,967 documents. The expanded run matched 6,017 of 6,017 documents, covering 86 elements and 327 attribute names.
 
 ## Semantic HTML vocabulary
 

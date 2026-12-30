@@ -27,6 +27,7 @@ node options.cjs | ./check 16
 node interactions.cjs | ./check 75
 node endings.cjs | ./check 621
 node svgo/documents.cjs | ./check 88
+node dispatch.cjs "$root/internal/htmlnano/svgo.json" | ./check 6017
 node coverage.cjs > components.toml
 diff -u <(sed -n '/^# Component inventory/,$p' "$root/design/parity.toml" | tail -n +2) components.toml
 node all.cjs | ./all
