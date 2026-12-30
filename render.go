@@ -61,13 +61,14 @@ func (o ordered) list() []string {
 }
 
 type element struct {
-	family string
+	family    string
+	specified Attributes
 	*renderer
 	*Node
 	a                                                 Attributes
 	width, gutter, gap, direction, classesForChildren string
 	index, total, count                               int
-	group                                             bool
+	group, hasGap                                     bool
 }
 
 var shortColor = regexp.MustCompile(`^#\w{3}$`)
@@ -78,8 +79,7 @@ func (r *renderer) element(n *Node, parent string) *element {
 		return nil
 	}
 	a := Attributes{}
-	maps.Copy(a, d.Defaults)
-	if !r.overlay(a, r.defaults["mj-all"]) || !r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent) {
+	if !r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent) {
 		return nil
 	}
 	maps.Copy(a, n.Attributes)
@@ -87,12 +87,21 @@ func (r *renderer) element(n *Node, parent string) *element {
 		parent = v
 		delete(a, "mj-class")
 	}
+	specified := a
+	a = maps.Clone(d.Defaults)
+	if a == nil {
+		a = Attributes{}
+	}
+	if !r.overlay(a, r.defaults["mj-all"]) {
+		return nil
+	}
+	maps.Copy(a, specified)
 	for k, v := range a {
 		if d.Allowed[k] == "color" && shortColor.MatchString(v) {
 			a[k] = "#" + strings.Repeat(v[1:2], 2) + strings.Repeat(v[2:3], 2) + strings.Repeat(v[3:], 2)
 		}
 	}
-	return &element{renderer: r, Node: n, a: a, classesForChildren: parent, count: 1, total: 1}
+	return &element{renderer: r, Node: n, a: a, specified: specified, classesForChildren: parent, count: 1, total: 1}
 }
 
 func (e *element) children(width string, wrap func(*element) string) string {
@@ -117,7 +126,7 @@ func (e *element) children(width string, wrap func(*element) string) string {
 		switch e.Tag {
 		case "mj-section", "mj-wrapper":
 			c.gutter = e.a["gutter"]
-			c.gap = e.a["gap"]
+			c.gap, c.hasGap = e.a["gap"]
 			c.direction = e.a["direction"]
 		case "mj-group":
 			c.group = true
@@ -258,6 +267,12 @@ func renderDocument(root *Node, res Result, o Options) (Result, error) {
 
 func attr(k, v string) string { return " " + k + `="` + v + `"` }
 func prop(k, v string) string { return k + ":" + v + ";" }
+func (a Attributes) as(key, name string) string {
+	if v, ok := a[key]; ok {
+		return attr(name, v)
+	}
+	return ""
+}
 func optional(k, v string) string {
 	if v == "" {
 		return ""
@@ -292,6 +307,9 @@ func suffix(s string) string {
 	return strings.ReplaceAll(s, " ", "-outlook ") + "-outlook"
 }
 func num(v float64) string {
+	if math.IsInf(v, -1) {
+		return "-Infinity"
+	}
 	if math.IsInf(v, 1) {
 		return "Infinity"
 	}
@@ -320,7 +338,7 @@ func widthUnit(v string) string {
 	return cmp.Or(strings.TrimLeft(v[i+1:], ".,"), "px")
 }
 func widthOf(v string) (float64, string) {
-	if strings.HasSuffix(v, "%") {
+	if widthUnit(v) == "%" {
 		return floatVal(v), "%"
 	}
 	return intVal(v), widthUnit(v)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"math"
 	"regexp"
-	"strings"
 )
 
 func cond(s string) string { return "\n    <!--[if mso | IE]>\n    " + s + "\n    <![endif]-->\n  " }
@@ -74,7 +73,7 @@ func (e *element) divider() string {
 	}
 	style := "border-top:" + a["border-style"] + " " + a["border-width"] + " " + a["border-color"] + ";font-size:1px;margin:" + margin + ";"
 	w := a["width"]
-	if strings.HasSuffix(w, "%") {
+	if widthUnit(w) == "%" {
 		w = px(e.box() * (intVal(w) / 100))
 	} else if widthUnit(w) != "px" {
 		w = px(e.box())
@@ -107,7 +106,7 @@ func (e *element) tableContent() string {
 		style += "border-collapse:separate;"
 	}
 	w := a["width"]
-	if w != "auto" && !strings.HasSuffix(w, "%") {
+	if w != "auto" && widthUnit(w) != "%" {
 		w = num(intVal(w))
 	}
 	return `

@@ -4,6 +4,7 @@ package mjml
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"strings"
 )
@@ -19,13 +20,13 @@ func (e *element) passAttributes(c *element) {
 	case "mj-social":
 		keys = "border border-radius color font-family font-size font-weight font-style icon-size icon-height icon-padding text-padding line-height text-decoration"
 		if v := e.a["inner-padding"]; v != "" {
-			if _, ok := c.Attributes["padding"]; !ok {
+			if _, ok := c.specified["padding"]; !ok {
 				c.a["padding"] = v
 			}
 		}
 	}
 	for k := range strings.FieldsSeq(keys) {
-		if _, ok := c.Attributes[k]; !ok && c.defaults[c.Tag][k] == "" {
+		if _, ok := c.specified[k]; !ok {
 			if v, ok := e.a[k]; ok {
 				c.a[k] = v
 			}
@@ -50,10 +51,11 @@ func (e *element) accordion() string {
 	case "mj-accordion-element":
 		children := e.children(e.width, nil)
 		missing := func(tag string) string {
-			c := e.element(&Node{Tag: tag}, "")
-			if c == nil {
+			d, ok := e.definition(tag)
+			if !ok {
 				return ""
 			}
+			c := &element{Node: &Node{Tag: tag}, renderer: e.renderer, a: maps.Clone(d.Defaults)}
 			e.passAttributes(c)
 			return c.accordion()
 		}
@@ -87,7 +89,7 @@ func (e *element) accordion() string {
 		family = a["font-family"]
 	}
 	font := ""
-	if family != "" {
+	if _, specified := e.Attributes["font-family"]; family != "" || specified {
 		font = prop("font-family", family)
 	}
 	bg := ""

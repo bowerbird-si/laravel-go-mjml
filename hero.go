@@ -10,7 +10,7 @@ func (e *element) hero() string {
 	a := e.a
 	w := px(floatVal(e.width) - a.side("padding", "left") - a.side("padding", "right"))
 	img := "border:0;"
-	if h := a["background-height"]; h != "" {
+	if h, ok := a["background-height"]; ok {
 		img += prop("height", h)
 	}
 	img += "mso-position-horizontal:center;position:absolute;top:0;width:" + cmp.Or(a["background-width"], e.width) + ";z-index:-3;"
@@ -27,7 +27,7 @@ func (e *element) hero() string {
 		magic := attr("style", "width:0.01%;padding-bottom:"+num(ratio)+"%;mso-padding-bottom-alt:0;")
 		mode = `
           <td ` + magic + ` />
-          <td ` + optional("background", url) + attr("style", style) + `>
+          <td ` + a.as("background-url", "background") + attr("style", style) + `>
             ` + content + `
           </td>
           <td ` + magic + ` />
@@ -36,7 +36,7 @@ func (e *element) hero() string {
 		h := intVal(a["height"]) - a.side("padding", "top") - a.side("padding", "bottom")
 		mode = `
           <td
-            ` + optional("background", url) + attr("style", style+prop("height", px(h))) + attr("height", num(h)) + `
+            ` + a.as("background-url", "background") + attr("style", style+prop("height", px(h))) + attr("height", num(h)) + `
           >
             ` + content + `
           </td>
@@ -47,7 +47,7 @@ func (e *element) hero() string {
         <table align="center"` + table + attr("style", prop("width", e.width)) + attr("width", num(intVal(e.width))) + ` >
           <tr>
             <td style="line-height:0;font-size:0;mso-line-height-rule:exactly;">
-              <v:image` + attr("style", img) + optional("src", url) + ` xmlns:v="urn:schemas-microsoft-com:vml" />
+              <v:image` + attr("style", img) + a.as("background-url", "src") + ` xmlns:v="urn:schemas-microsoft-com:vml" />
       <![endif]-->
       <div
         ` + a.attrs("align css-class") + attr("style", "margin:0 auto;max-width:"+e.width+";") + `

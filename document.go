@@ -154,8 +154,8 @@ func (r *renderer) fontTags(content string) string {
 	}
 	for _, css := range r.inline {
 		for _, v := range strings.FieldsFunc(strings.ToLower(css), func(c rune) bool { return c == ';' || c == '}' }) {
-			if strings.Contains(v, "font-family:") {
-				families.WriteString(v)
+			if _, value, ok := strings.Cut(v, "font-family:"); ok {
+				families.WriteString(value)
 				families.WriteByte('\n')
 			}
 		}

@@ -78,12 +78,12 @@ func (e *element) socialElement() string {
 	if bg := cmp.Or(a["background-color"], network["background-color"]); bg != "" {
 		ts = prop("background", bg)
 	}
-	ts += a.style("border-radius") + prop("width", size)
+	ts += a.style("border-radius") + optionalProperty("width", size)
 	ico := ""
-	if v := a["icon-padding"]; v != "" {
+	if v, ok := a["icon-padding"]; ok {
 		ico = prop("padding", v)
 	}
-	ico += "font-size:0;height:" + cmp.Or(a["icon-height"], size) + ";vertical-align:middle;width:" + size + ";"
+	ico += "font-size:0;" + optionalProperty("height", cmp.Or(a["icon-height"], size)) + "vertical-align:middle;" + optionalProperty("width", size)
 	link, close := "", ""
 	if href != "" {
 		link = "<a " + attr("href", href) + a.attrs("rel target") + ">"
@@ -131,4 +131,11 @@ func (e *element) socialElement() string {
 		icon, text = text, icon
 	}
 	return "\n      <tr\n        " + a.attrs("css-class") + "\n      >\n        " + icon + " " + text + "\n      </tr>\n    "
+}
+
+func optionalProperty(k, v string) string {
+	if v == "" {
+		return ""
+	}
+	return prop(k, v)
 }

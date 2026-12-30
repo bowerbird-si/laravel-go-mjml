@@ -16,6 +16,8 @@ func (e *element) section() string {
 	top, margin := "", ""
 	if e.gap != "" {
 		bg = ""
+	}
+	if e.hasGap {
 		if e.index > 0 {
 			top = prop("padding-top", e.gap)
 			margin = prop("margin-top", e.gap)
@@ -48,7 +50,7 @@ func (e *element) section() string {
 			background = prop("background", value) + prop("background-position", x+" "+y) + a.style("background-repeat background-size")
 		}
 	}
-	divClass, tableBG, local := a.attrs("css-class"), optional("background", url), background
+	divClass, tableBG, local := a.attrs("css-class"), a.as("background-url", "background"), background
 	if full {
 		divClass, tableBG, local = "", "", ""
 	}
@@ -96,7 +98,7 @@ func (e *element) section() string {
 	}
 	return `
       <table
-         align="center"` + a.attrs("css-class") + optional("background", url) + table + attr("style", background+"width:100%;") + `
+         align="center"` + a.attrs("css-class") + a.as("background-url", "background") + table + attr("style", background+"width:100%;") + `
       >
         <tbody>
           <tr>
@@ -213,7 +215,7 @@ func (e *element) vml(content, x, y string, full bool) string {
 	return `
       <!--[if mso | IE]>
         <v:rect ` + attr("style", style) + ` xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false">
-        <v:fill ` + attr("origin", pos) + attr("position", pos) + attr("src", a["background-url"]) + optional("color", a["background-color"]) + attr("type", kind) + extra + ` />
+        <v:fill ` + attr("origin", pos) + attr("position", pos) + attr("src", a["background-url"]) + a.as("background-color", "color") + attr("type", kind) + extra + ` />
         <v:textbox style="mso-fit-shape-to-text:true" inset="0,0,0,0">
       <![endif]-->
           ` + content + `

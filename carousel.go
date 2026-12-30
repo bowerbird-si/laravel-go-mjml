@@ -141,6 +141,11 @@ func (e *element) carousel() string {
 			continue
 		}
 		b := c.a
+		for _, key := range []string{"tb-border", "tb-border-radius", "border-radius"} {
+			if _, ok := c.specified[key]; !ok {
+				b[key] = a[key]
+			}
+		}
 		index := strconv.Itoa(i + 1)
 		radio := base + "-radio-" + index
 		check, hide := "", "display:none;mso-hide:all;"
@@ -156,11 +161,11 @@ func (e *element) carousel() string {
 				display = "none"
 			}
 			w := cmp.Or(a["tb-width"], "110px")
-			ts := "border:" + cmp.Or(b["tb-border"], a["tb-border"]) + ";border-radius:" + cmp.Or(b["tb-border-radius"], a["tb-border-radius"]) + ";display:" + display + ";overflow:hidden;width:" + w + ";"
+			ts := "border:" + b["tb-border"] + ";border-radius:" + b["tb-border-radius"] + ";display:" + display + ";overflow:hidden;width:" + w + ";"
 			class := "mj-carousel-thumbnail " + base + "-thumbnail " + base + "-thumbnail-" + index + " " + strings.ReplaceAll(suffix(cls), "-outlook", "-thumbnail")
 			thumbs.WriteString("<a" + attr("style", ts) + attr("href", "#"+index) + b.attrs("target") + attr("class", class) + " ><label" + attr("for", radio) + `><img style="display:block;width:100%;height:auto;"` + optional("src", cmp.Or(b["thumbnails-src"], b["src"])) + b.attrs("alt") + attr("width", num(intVal(w))) + " /></label></a>")
 		}
-		style := "border-radius:" + cmp.Or(b["border-radius"], a["border-radius"]) + ";display:block;width:" + e.width + ";max-width:100%;height:auto;"
+		style := "border-radius:" + b["border-radius"] + ";display:block;width:" + e.width + ";max-width:100%;height:auto;"
 		img := "<img" + b.attrs("title src alt") + attr("style", style) + attr("width", num(intVal(e.width))) + ` border="0" />`
 		if b["href"] != "" {
 			img = "<a" + b.attrs("href rel") + ` target="_blank">` + img + "</a>"

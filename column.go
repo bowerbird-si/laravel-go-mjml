@@ -20,7 +20,7 @@ func (e *element) pixels() float64 {
 		v = floatVal(e.width) * v / 100
 	}
 	if e.Tag == "mj-column" {
-		v = math.Round(v)
+		v = math.Floor(v + 0.5)
 	}
 	return v
 }
@@ -49,7 +49,7 @@ func (e *element) outlookStyle() string {
 func norm(n float64) float64 { return math.Round(n*1e6) / 1e6 }
 func (e *element) gapValue(unit string) float64 {
 	v, u := widthOf(e.gutter)
-	if u == unit || unit != "px" && unit != "%" {
+	if u == unit || unit != "px" && unit != "%" || u != "px" && u != "%" {
 		return v
 	}
 	if unit == "%" {
@@ -61,8 +61,8 @@ func (e *element) spacing(unit string, mobile bool) string {
 	gap := e.gapValue(unit)
 	x, y := gap/2, gap/2
 	if unit == "px" {
-		x = math.Ceil(math.Round(gap) / 2)
-		y = math.Floor(math.Round(gap) / 2)
+		x = math.Ceil(math.Floor(gap+0.5) / 2)
+		y = math.Floor(math.Floor(gap+0.5) / 2)
 	}
 	if e.index == 0 {
 		y = 0
@@ -98,7 +98,7 @@ func (e *element) columnClass() (string, string, string) {
 		n := float64(e.total)
 		v = math.Max(0, norm(v-g*(n-1)/n))
 		if u == "px" {
-			g = math.Round(g)
+			g = math.Floor(g + 0.5)
 			floor := math.Floor(v)
 			extra := math.Round(n * (v - floor))
 			v = floor
@@ -135,7 +135,11 @@ func (e *element) columnClass() (string, string, string) {
 		} else if e.gutter == "" {
 			mobile = e.a["width"]
 			if mobile == "" {
-				mobile = num(math.Trunc(v)) + "%"
+				if _, ok := e.a["width"]; ok {
+					mobile = "NaN%"
+				} else {
+					mobile = num(math.Trunc(v)) + "%"
+				}
 			}
 		}
 	}
@@ -152,7 +156,7 @@ func (e *element) column() string {
 	width := e.innerWidth()
 	if e.Tag == "mj-group" {
 		style := "font-size:0;line-height:0;text-align:left;display:inline-block;width:100%;" + a.style("direction vertical-align background-color")
-		bg := optional("bgcolor", a["background-color"])
+		bg := a.as("background-color", "bgcolor")
 		if a["background-color"] == "none" {
 			bg = ""
 		}
