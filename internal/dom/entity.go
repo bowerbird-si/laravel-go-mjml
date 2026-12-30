@@ -120,3 +120,6 @@ func unescape(v string, xml, attribute bool, version int) string {
 		v = v[1:]
 	}
 }
+
+// DecodeXML decodes the references allowed in a Juice style attribute.
+func DecodeXML(v string) string { return unescape(v, true, true, 9) }

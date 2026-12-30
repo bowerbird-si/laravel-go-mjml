@@ -6,19 +6,27 @@ import (
 	"github.com/bowerbird-si/laravel-go-mjml/internal/dom"
 
 	"errors"
-	"github.com/andybalholm/cascadia"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/mensch"
+	"github.com/bowerbird-si/laravel-go-mjml/internal/selector"
 	"golang.org/x/net/html"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 )
 
 // JuiceOptions controls inlining of styles marked inline.
 type JuiceOptions struct {
-	PreserveImportant                                                       bool
-	ExtraCSS                                                                string
-	DisableWidthAttributes, DisableHeightAttributes, DisableTableAttributes bool
+	ApplyStyleTags, RemoveStyleTags, RemoveInlinedSelectors, XMLMode                                        bool
+	InsertPreservedExtraCSS                                                                                 bool
+	InsertPreservedExtraCSSInto                                                                             string
+	DisablePreserveMediaQueries, DisablePreserveFontFaces, DisablePreserveKeyFrames, DisablePreservePseudos bool
+	PreservedSelectors                                                                                      []string
+	ExcludedProperties                                                                                      []string
+	PreserveImportant                                                                                       bool
+	DisableCSSVariables, InlineDuplicateProperties, DecodeStyleAttributes, InlinePseudoElements             bool
+	StyleAttributeName                                                                                      string
+	ExtraCSS                                                                                                string
+	DisableWidthAttributes, DisableHeightAttributes, DisableTableAttributes                                 bool
 }
 
 // htmlPart keeps comments and text intact. Selector matching uses the same
@@ -147,9 +155,12 @@ func tagText(n *html.Node, empty, xml bool) string {
 }
 
 type rule struct {
-	pseudo       bool
-	selector     cascadia.Sel
-	declarations string
+	raw          string
+	pseudo       string
+	selector     selector.Group
+	specificity  [3]int
+	declarations []mensch.Node
+	cost         int
 	attrs        []html.Attribute
 }
 
@@ -163,37 +174,9 @@ func (r *renderer) addSelector(n *Node) {
 			attrs = append(attrs, html.Attribute{Key: k, Val: c.Content})
 		}
 	}
-	for _, sel := range selectors(n.Attributes["path"]) {
+	if sel, err := selector.Parse(n.Attributes["path"], true); err == nil {
 		r.selectors = append(r.selectors, rule{selector: sel, attrs: attrs})
 	}
-}
-
-func selectors(s string) cascadia.SelectorGroup {
-	if len(s) > 2048 || strings.Count(s, ":") > 16 {
-		return nil
-	}
-	group, _ := cascadia.ParseGroup(s)
-	return group
-}
-
-type declaration struct {
-	key, value  string
-	order       int
-	priority    int
-	specificity cascadia.Specificity
-}
-
-func compareDeclarations(a, b declaration) int {
-	if a.priority != b.priority {
-		return a.priority - b.priority
-	}
-	if a.specificity.Less(b.specificity) {
-		return -1
-	}
-	if b.specificity.Less(a.specificity) {
-		return 1
-	}
-	return a.order - b.order
 }
 
 func cssSplit(s string, sep byte) []string {
@@ -231,118 +214,7 @@ func cssSplit(s string, sep byte) []string {
 	return append(result, s[start:])
 }
 
-func (o JuiceOptions) apply(n *html.Node, matches []rule) {
-	var list []declaration
-	index := map[string]int{}
-	sequence := 0
-	var chains = map[string][]declaration{}
-	add := func(css string, priority int, spec cascadia.Specificity) {
-		start := sequence
-		for _, item := range cssSplit(css, ';') {
-			k, v, ok := strings.Cut(item, ":")
-			k = strings.TrimSpace(k)
-			v = strings.TrimSpace(v)
-			if !ok || k == "" || v == "" || k == "content" {
-				continue
-			}
-			sequence++
-			d := declaration{k, v, sequence, priority, spec}
-			if strings.HasSuffix(v, "!important") {
-				d.priority += 2
-				if !o.PreserveImportant {
-					d.value = strings.TrimSpace(strings.TrimSuffix(v, "!important"))
-				}
-			}
-			if i, ok := index[k]; ok {
-				if compareDeclarations(d, list[i]) >= 0 {
-					if list[i].order > start {
-						chains[k] = append(chains[k], list[i])
-					} else {
-						delete(chains, k)
-					}
-					list[i] = d
-				}
-			} else {
-				index[k] = len(list)
-				list = append(list, d)
-			}
-		}
-	}
-	for _, a := range n.Attr {
-		if a.Key == "style" {
-			add(a.Val, 1, cascadia.Specificity{})
-		}
-	}
-	for _, m := range matches {
-		spec := m.selector.Specificity()
-		// Juice counts structural pseudo-classes with tag names.
-		for _, name := range []string{":first-child", ":last-child", ":only-child", ":nth-child(", ":nth-last-child(", ":first-of-type", ":last-of-type", ":nth-of-type(", ":nth-last-of-type(", ":empty"} {
-			count := min(spec[1], strings.Count(m.selector.String(), name))
-			spec[1] -= count
-			spec[2] += count
-		}
-		add(m.declarations, 0, spec)
-	}
-	orderedCSS := slices.Clone(list)
-	for _, chain := range chains {
-		orderedCSS = append(orderedCSS, chain...)
-	}
-	slices.SortStableFunc(orderedCSS, compareDeclarations)
-	var css []string
-	for _, d := range orderedCSS {
-		css = append(css, d.key+": "+strings.ReplaceAll(d.value, `"`, "'")+";")
-	}
-	if len(css) > 0 {
-		setAttr(n, "style", strings.Join(css, " "))
-	}
-	isTable := strings.Contains(" table th tr td caption colgroup col thead tbody tfoot ", " "+n.Data+" ")
-	for _, key := range []string{"width", "height"} {
-		if key == "width" && o.DisableWidthAttributes || key == "height" && o.DisableHeightAttributes {
-			continue
-		}
-		if !strings.Contains(" table td th img ", " "+n.Data+" ") {
-			continue
-		}
-		for _, d := range list {
-			v := strings.TrimSpace(strings.TrimSuffix(d.value, "!important"))
-			if d.key == key && (strings.Contains(v, "px") || strings.Contains(v, "auto") || isTable && strings.Contains(v, "%")) {
-				setAttr(n, key, strings.Replace(v, "px", "", 1))
-			}
-		}
-	}
-	if isTable && !o.DisableTableAttributes {
-		for _, d := range list {
-			k := map[string]string{"background-color": "bgcolor", "background-image": "background", "text-align": "align", "vertical-align": "valign"}[d.key]
-			if k != "" && !strings.Contains(d.value, "gradient(") {
-				v := strings.TrimSpace(strings.TrimSuffix(d.value, "!important"))
-				if k == "background" {
-					v = strings.Trim(strings.TrimSuffix(strings.TrimPrefix(v, "url("), ")"), "'\"")
-				}
-				setAttr(n, k, v)
-			}
-		}
-	}
-}
-
-var pseudoElement = regexp.MustCompile(`::?(before|after)$`)
-var emptyStyle = regexp.MustCompile(`^(?:[[:space:];]*[-a-zA-Z]+:[[:space:]]*;?)+$`)
 var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
-
-// Mensch emits a nameless property for a bare word terminated by a
-// semicolon. At a closing brace it discards the incomplete property.
-// Juice parses existing style attributes with the same lexer.
-func invalidDeclaration(css string) bool {
-	items := cssSplit(css, ';')
-	for _, item := range items[:len(items)-1] {
-		if strings.TrimSpace(item) != "" && !strings.Contains(item, ":") {
-			return true
-		}
-	}
-	return false
-}
-
-//lint:ignore ST1005 Keep the exception text returned by Juice.
-var errCSSProperty = errors.New("Cannot read properties of undefined (reading 'indexOf')")
 
 func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	var restore func(string) string
@@ -354,16 +226,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 		}
 	}
 	rules := r.selectors
-	if !xml {
-		rules = nil
-		css := r.JuiceOptions.ExtraCSS
-		if css == "" {
-			css = strings.Join(r.inline, "")
-		}
-		css = cssComment.ReplaceAllString(css, "")
-		rules = inlineRules(css)
-	}
-	options := dom.Options{Version: 9, XML: xml}
+	options := dom.Options{Version: 9, XML: xml || r.JuiceOptions.XMLMode}
 	if xml {
 		options.Version = 10
 	}
@@ -371,57 +234,47 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	if err != nil {
 		return "", ErrLimit
 	}
-	invalid := false
+	var styleTags []*html.Node
+	var extra string
+	matched := map[string]bool{}
+	if !xml {
+		extra = r.JuiceOptions.ExtraCSS
+		if extra == "" {
+			extra = strings.Join(r.inline, "")
+		}
+		var css string
+		css, styleTags = r.JuiceOptions.extractStyles(root)
+		rules = inlineRules(css+"\n"+extra, options.XML)
+	}
 	budget := 4000000
+
 	for n := range root.Descendants() {
-		if n.Type != html.ElementNode {
-			continue
-		}
-		budget -= len(rules)
-		if budget < 0 {
-			return "", ErrLimit
-		}
-		var matches []rule
-		for _, rule := range rules {
-			if !xml && strings.Contains(" head title base link style meta script noscript ", " "+n.Data+" ") || !rule.selector.Match(n) {
-				continue
-			}
-			if !r.charge(len(rule.declarations)) {
+		if n.Type == html.ElementNode {
+			budget -= len(rules)
+			if budget < 0 {
 				return "", ErrLimit
 			}
-			if xml {
-				for _, a := range rule.attrs {
+
+		}
+	}
+	if xml {
+		index := selector.Index(root)
+		for _, rule := range rules {
+			nodes, _ := index.Select(rule.selector)
+			for _, a := range rule.attrs {
+				for _, n := range nodes {
 					if !r.charge(len(a.Key) + len(a.Val)) {
 						return "", ErrLimit
 					}
 					setAttr(n, a.Key, a.Val)
 				}
-			} else {
-				if rule.pseudo {
-					invalid = invalid || invalidDeclaration(rule.declarations)
-					continue
-				}
-				matches = append(matches, rule)
 			}
 		}
-		if len(matches) > 0 {
-			for _, a := range n.Attr {
-				if a.Key == "style" && a.Val != "" {
-					if emptyStyle.MatchString(a.Val) {
-						//lint:ignore ST1005 Keep the exception text returned by Juice.
-						return "", errors.New("Cannot read properties of undefined (reading '1')")
-					}
-					invalid = invalid || invalidDeclaration(a.Val)
-				}
-			}
-			for _, match := range matches {
-				invalid = invalid || invalidDeclaration(match.declarations)
-			}
-			r.JuiceOptions.apply(n, matches)
-		}
+	} else if err := r.inlineDocument(root, rules, matched); err != nil {
+		return "", err
 	}
-	if invalid {
-		return "", errCSSProperty
+	if !xml {
+		r.JuiceOptions.updateStyles(root, styleTags, matched, extra)
 	}
 	out, err := dom.Render(root, options, r.Limits.MaxOutput)
 	if err != nil {
@@ -439,7 +292,9 @@ func protectBlocks(s string, extra []Delimiters) (string, func(string) string, e
 		return "", nil, ErrLimit
 	}
 	pairs := append([]Delimiters{{"<%", "%>"}, {"{{", "}}"}}, extra...)
-	var patterns []string
+	const marker = "JUICE_CODE_BLOCK_"
+	var values []string
+	// Juice applies each delimiter pair to the result of the preceding pass.
 	for _, d := range pairs {
 		if len(d.Prefix)+len(d.Suffix) > 512 {
 			return "", nil, ErrLimit
@@ -447,30 +302,19 @@ func protectBlocks(s string, extra []Delimiters) (string, func(string) string, e
 		if d.Prefix == "" || d.Suffix == "" {
 			return "", nil, errors.New("empty template delimiter")
 		}
-		if strings.Contains(s, d.Prefix) {
-			patterns = append(patterns, regexp.QuoteMeta(d.Prefix)+".*?"+regexp.QuoteMeta(d.Suffix))
+		if !strings.Contains(s, d.Prefix) {
+			continue
 		}
+		pattern := regexp.MustCompile("(?s)" + regexp.QuoteMeta(d.Prefix) + ".*?" + regexp.QuoteMeta(d.Suffix))
+		s = pattern.ReplaceAllStringFunc(s, func(raw string) string {
+			values = append(values, raw)
+			return marker + strconv.Itoa(len(values)-1) + "_"
+		})
 	}
-	if len(patterns) == 0 {
+	if len(values) == 0 {
 		return s, nil, nil
 	}
-	marker := "mjmlblock"
-	for strings.Contains(strings.ToLower(s), marker) {
-		marker += "_"
-		if len(marker) > 64 {
-			return "", nil, ErrLimit
-		}
-	}
-	re, err := regexp.Compile("(?s)" + strings.Join(patterns, "|"))
-	if err != nil {
-		return "", nil, err
-	}
-	var values []string
-	s = re.ReplaceAllStringFunc(s, func(raw string) string {
-		values = append(values, raw)
-		return marker + strconv.Itoa(len(values)-1) + "_"
-	})
-	lookup := regexp.MustCompile(marker + `[0-9]+_(="")?`)
+	lookup := regexp.MustCompile(`(?i)JUICE_CODE_BLOCK_[0-9]+_(="")?`)
 	return s, func(out string) string {
 		return lookup.ReplaceAllStringFunc(out, func(v string) string {
 			digits, _, _ := strings.Cut(v[len(marker):], "_")

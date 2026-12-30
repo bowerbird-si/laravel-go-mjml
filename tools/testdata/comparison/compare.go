@@ -70,7 +70,8 @@ func main() {
 				ActualPath     string
 				JuiceOptions   struct {
 					mjml.JuiceOptions
-					ApplyWidthAttributes, ApplyHeightAttributes, ApplyAttributesTableElements *bool
+					ApplyWidthAttributes, ApplyHeightAttributes, ApplyAttributesTableElements                        *bool
+					ResolveCSSVariables, PreserveMediaQueries, PreserveFontFaces, PreserveKeyFrames, PreservePseudos *bool
 				}
 				JuicePreserveTags map[string]struct{ Start, End string }
 
@@ -92,6 +93,11 @@ func main() {
 		o.JuiceOptions.DisableWidthAttributes = juice.ApplyWidthAttributes != nil && !*juice.ApplyWidthAttributes
 		o.JuiceOptions.DisableHeightAttributes = juice.ApplyHeightAttributes != nil && !*juice.ApplyHeightAttributes
 		o.JuiceOptions.DisableTableAttributes = juice.ApplyAttributesTableElements != nil && !*juice.ApplyAttributesTableElements
+		o.JuiceOptions.DisableCSSVariables = juice.ResolveCSSVariables != nil && !*juice.ResolveCSSVariables
+		o.JuiceOptions.DisablePreserveMediaQueries = juice.PreserveMediaQueries != nil && !*juice.PreserveMediaQueries
+		o.JuiceOptions.DisablePreserveFontFaces = juice.PreserveFontFaces != nil && !*juice.PreserveFontFaces
+		o.JuiceOptions.DisablePreserveKeyFrames = juice.PreserveKeyFrames != nil && !*juice.PreserveKeyFrames
+		o.JuiceOptions.DisablePreservePseudos = juice.PreservePseudos != nil && !*juice.PreservePseudos
 		for _, d := range c.Options.JuicePreserveTags {
 			o.JuicePreserveTags = append(o.JuicePreserveTags, mjml.Delimiters{Prefix: d.Start, Suffix: d.End})
 		}

@@ -12,7 +12,7 @@ Use `Partials` or `Loader` for opt-in includes. See [Security](security.md). Use
 
 Set `DropComments` to discard ordinary MJML comments or `PrinterSupport` to add print rules. Carousels and hamburger menus use random IDs. Tests can supply `NewID`. Each ID in a real message should be unique.
 
-CSS inside an inline style block uses Cascadia selectors and a Go implementation of the Juice cascade. Regular style blocks stay in the head. Set `JuiceOptions.PreserveImportant` to retain priority markers. Complex CSS, malformed HTML and JavaScript-specific Juice extensions can produce different output.
+CSS inside an inline style block uses Go implementations of Cheerio selector matching and the Juice cascade. Regular style blocks stay in the head. Set `JuiceOptions.PreserveImportant` to retain priority markers. Complex CSS, malformed HTML and JavaScript-specific Juice extensions can produce different output.
 
 Minify takes precedence over Beautify. Use `MinifyOptions` for whitespace, CSS, empty attributes and comments. Enable `SanitizeStyles` to protect template expressions. Set `TemplateSyntax` to override the default brace and bracket pairs. Set `AllowMixedSyntax` to allow both declaration and block expressions. Formatting follows the MJML defaults in Go. Custom htmlnano plugins, cssnano presets and js-beautify settings cannot run in Go.
 

@@ -26,17 +26,39 @@ Counts represent inputs and option combinations, including repeated inputs. They
 | entities standalone encoder aliases, HTML5 named output and strict HTML decoder API | The comparison exercises the encodings and decoding modes used by the parser and serializer. |
 | entities 4 and 7 lone surrogate in encodeHTML | An isolated UTF-16 surrogate cannot be represented in UTF-8. |
 
+## CSS inlining and selector matching
+
+Run each command from the module root. The scripts fetch pinned test sources into temporary directories and compare the Go results with the JavaScript libraries.
+
+| Command under `tools/testdata/comparison/` | Upstream inputs | Generated inputs | Differences |
+| --- | ---: | ---: | ---: |
+| `bash mensch/run.sh` | 90 | 100,000 | 0 |
+| `bash selector/run.sh` | 2,456 | 100,000 | 0 |
+| `bash juice/run.sh` | 130 | 100,000 | 0 |
+
+The Mensch 0.3.4 comparison checks parsed rules, positions, comments and printed CSS. The selector comparison checks rejection and ordered element indices in HTML and XML. It draws literal queries from css-what 6.2.2, css-select 5.2.2, cheerio-select 2.1.0 and nth-check 2.1.1. It uses the accompanying HTML when available and a shared document for standalone selectors. The Juice 11.1.1 comparison checks specificity, serialized HTML and errors. Counts include repeated inputs.
+
+| Excluded assertions | Reason |
+| --- | --- |
+| Mensch exports, standalone token arrays and formatting settings outside Juice | The compiler consumes parsed rules and uses the Juice printer settings. |
+| css-what token shapes, stringification and parser error wording | Cheerio consumes selector strings. Juice skips selectors that fail to compile. |
+| css-select adapter hooks, custom pseudos, cache identity, function predicates and context arrays | MJML queries the document with string selectors. |
+| cheerio-select filter and single-element APIs, JavaScript callbacks and dynamically constructed assertions | The comparison runs literal queries through document selection. |
+| nth-check sequence generators and standalone numerical predicates | The comparison uses formulas in child selectors. |
+| Juice CLI, TypeScript, object identity, prebuilt Cheerio objects and utility APIs | MJML calls the string API. |
+| Juice file cases doctype, no_css, two_styles, remote_url and spaces_in_path | MJML does not call juiceFile. The juice-content cases run in memory without resource loading. |
+
 ## Second HTML vocabulary
 
-Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in inline CSS and formatted output.
+Set `VARIED_HTML=1` on the full comparison command to include `varied-html.cjs`. It changes the HTML elements, attribute values, selectors, CSS declarations and text. Four 5,000-document batches start at seed 777000111 with a step of 1000003. This corpus still exposes differences in beautified and minified output.
 
 | Output | Valid, exact / total | Other, exact / total |
 | --- | ---: | ---: |
-| Default | 2,481 / 2,504 | 4,139 / 4,164 |
-| Beautify | 1,362 / 2,395 | 2,703 / 4,273 |
-| Minify | 1,041 / 1,520 | 4,576 / 5,144 |
+| Default | 2,504 / 2,504 | 4,164 / 4,164 |
+| Beautify | 1,373 / 2,395 | 2,714 / 4,273 |
+| Minify | 1,049 / 1,520 | 4,582 / 5,144 |
 
-Overall 16,302 of 20,000 matched. The remaining 3,698 cases include 3,697 HTML differences and three failure differences. Two cases differed in both. All ordered diagnostics matched.
+Overall 16,386 of 20,000 matched. The remaining 3,614 cases include 3,613 HTML differences and one failure difference. All ordered diagnostics matched.
 
 ## Varied inputs
 

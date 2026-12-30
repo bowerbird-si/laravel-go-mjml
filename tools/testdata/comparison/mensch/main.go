@@ -15,9 +15,9 @@ func main() {
 	total, bad, fixtures := 0, 0, 0
 	for sc.Scan() {
 		var c struct {
-			Source  string
-			Want    []mensch.Node
-			Fixture bool
+			Source, Printed string
+			Want            []mensch.Node
+			Fixture         bool
 		}
 		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
 			panic(err)
@@ -32,10 +32,10 @@ func main() {
 		}
 		a, _ := json.Marshal(got)
 		b, _ := json.Marshal(c.Want)
-		if !bytes.Equal(a, b) {
+		if !bytes.Equal(a, b) || mensch.Stringify(got, true) != c.Printed {
 			bad++
 			if bad < 500 {
-				json.NewEncoder(os.Stdout).Encode([]any{total, c.Source, got, c.Want})
+				json.NewEncoder(os.Stdout).Encode([]any{total, c.Source, got, c.Want, mensch.Stringify(got, true), c.Printed})
 			}
 		}
 	}

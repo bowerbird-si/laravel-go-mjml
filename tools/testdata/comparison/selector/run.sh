@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Run from the module root. The JavaScript dependencies stay outside the build.
 set -euo pipefail
-root=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tools=tools/testdata/comparison/selector
