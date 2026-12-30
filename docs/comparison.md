@@ -119,6 +119,15 @@ The full comparison command runs three additional sets against the official comp
 - `svgo/documents.cjs` places 11 fragments in four positions with and without a namespace declaration. All 88 minified documents matched.
 - `dispatch.cjs` builds an SVG element hierarchy from the pinned SVGO tables. It tests each element and its attributes, then adds global events and shorthand properties. It also exercises malformed HTML, entities and mail merge tags in text, attributes, URLs and styles. The first run matched all 5,967 documents. The expanded run matched 6,017 of 6,017 documents, covering 86 elements and 327 attribute names.
 
+Set `MIXED_MAIL=1` for two further generators. Both combine SVG, malformed markup and mail merge expressions in a single document. They use separate sets of text, template tags and HTML fragments.
+
+| Generator | Default | Beautified | Minified | Exact |
+| --- | ---: | ---: | ---: | ---: |
+| `observatory.cjs` | 6,667 | 6,666 | 6,667 | 20,000 / 20,000 |
+| `festival.cjs` | 4,000 | 4,000 | 4,000 | 12,000 / 12,000 |
+
+The first generator exposed five differences in SVG handling. After the fixes, the second generator matched on its first run. It renders each of 4,000 sources in all three modes. Neither set required the JavaScript formatting exception.
+
 ## Semantic HTML vocabulary
 
 Set `SEMANTIC=1` to run `semantic.cjs` with seeds 903017, 913019, 923021 and 933023. This generator takes a separate vocabulary from HTML grouping and text-level elements, CSS Text, Fonts, Writing Modes and Selectors. It varies elements such as figure, figcaption, ruby and time, language and date attributes, sibling and attribute selectors, CSS declarations, whitespace, wrappers and column counts.

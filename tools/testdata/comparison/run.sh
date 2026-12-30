@@ -43,6 +43,7 @@ if [[ ${VARIED_HTML:-0} == 1 ]]; then
 fi
 if [[ ${MIXED_MAIL:-0} == 1 ]]; then
   node observatory.cjs "$root/internal/htmlnano/svgo.json" | ./check 20000
+  node festival.cjs "$root/internal/htmlnano/svgo.json" | ./check 12000
 fi
 if [[ ${SEMANTIC:-0} == 1 ]]; then
   for seed in 903017 913019 923021 933023; do
