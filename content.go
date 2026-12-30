@@ -73,10 +73,11 @@ func (e *element) divider() string {
 	}
 	style := "border-top:" + a["border-style"] + " " + a["border-width"] + " " + a["border-color"] + ";font-size:1px;margin:" + margin + ";"
 	w := a["width"]
+	available := intVal(e.width) - a.side("padding", "left") - a.side("padding", "right")
 	if widthUnit(w) == "%" {
-		w = px(e.box() * (intVal(w) / 100))
+		w = px(available * (intVal(w) / 100))
 	} else if widthUnit(w) != "px" {
-		w = px(e.box())
+		w = px(available)
 	}
 	return `
       <p
@@ -85,7 +86,9 @@ func (e *element) divider() string {
       </p>
       
       <!--[if mso | IE]>
-        <table` + a.attrs("align") + ` border="0" cellpadding="0" cellspacing="0"` + attr("style", style+prop("width", w)) + ` role="presentation"` + attr("width", w) + ` >
+        <table
+          ` + a.attrs("align") + ` border="0" cellpadding="0" cellspacing="0"` + attr("style", style+prop("width", w)) + ` role="presentation"` + attr("width", w) + `
+        >
           <tr>
             <td style="height:0;line-height:0;">
               &nbsp;

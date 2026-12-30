@@ -9,6 +9,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // Result contains rendered HTML, diagnostics and the original parsed tree.
@@ -120,6 +123,15 @@ func (e *element) children(width string, wrap func(*element) string) string {
 		if c == nil {
 			continue
 		}
+		if isHeadComponent(n.Tag) {
+			msg := "component.render is not a function"
+			switch e.Tag {
+			case "mj-column", "mj-section", "mj-wrapper", "mj-group", "mj-hero", "mj-social":
+				msg = "component.htmlAttributes is not a function"
+			}
+			e.err = errors.New(msg)
+			return ""
+		}
 		e.passAttributes(c)
 		c.index, c.total, c.count, c.width = i, len(e.Children), count, width
 		c.gutter, c.gap, c.direction, c.group = e.gutter, e.gap, e.direction, e.group
@@ -187,10 +199,12 @@ func (e *element) render() string {
 		return e.navbar()
 	case "mj-social", "mj-social-element":
 		return e.social()
+	case "mj-carousel-image":
+		return e.carouselImage()
 	case "mj-carousel":
 		return e.carousel()
 	case "mj-raw":
-		return strings.TrimSpace(e.Content)
+		return jswhite.Trim(e.Content)
 	}
 	return ""
 }
@@ -331,8 +345,8 @@ func parse(v string) float64 {
 	}
 	return n
 }
-func intVal(v string) float64   { return parse(integer.FindString(strings.TrimSpace(v))) }
-func floatVal(v string) float64 { return parse(decimal.FindString(strings.TrimSpace(v))) }
+func intVal(v string) float64   { return parse(integer.FindString(jswhite.Trim(v))) }
+func floatVal(v string) float64 { return parse(decimal.FindString(jswhite.Trim(v))) }
 func widthUnit(v string) string {
 	i := strings.LastIndexAny(v, "0123456789")
 	return cmp.Or(strings.TrimLeft(v[i+1:], ".,"), "px")
@@ -348,9 +362,12 @@ func (a Attributes) side(key, side string) float64 {
 	if v != "" {
 		return intVal(v)
 	}
-	parts := strings.Fields(a[key])
-	if len(parts) == 0 {
+	if a[key] == "" {
 		return 0
+	}
+	parts := jswhite.Fields(a[key])
+	if len(parts) == 0 {
+		return math.NaN()
 	}
 	i := 0
 	switch side {
@@ -385,8 +402,8 @@ func (e *element) box() float64 { return intVal(e.width) - e.a.horizontal() }
 const padding = "padding padding-top padding-right padding-bottom padding-left"
 const table = ` border="0" cellpadding="0" cellspacing="0" role="presentation"`
 
-var gapSpace = regexp.MustCompile(`(?m)(^|>)\s+(<|$)`)
-var spaces = regexp.MustCompile(`\s{2,}`)
+var gapSpace = regexp.MustCompile(`(?m)(^|>)[` + jswhite.Class + `]+(<|$)`)
+var spaces = regexp.MustCompile(`[` + jswhite.Class + `]{2,}`)
 
 const endCondition = "<![endif]-->"
 
@@ -404,9 +421,7 @@ func mergeOutlook(s string) string {
 		}
 		k += pos
 		pos = k + len(endCondition)
-		for pos < len(s) && htmlSpace(s[pos]) {
-			pos++
-		}
+		pos = len(s) - len(strings.TrimLeftFunc(s[pos:], jswhite.Is))
 		if strings.HasPrefix(s[pos:], start) {
 			if out.Len() == 0 {
 				out.Grow(len(s))
@@ -423,33 +438,45 @@ func mergeOutlook(s string) string {
 	return out.String()
 }
 
-// Conditional comments normally contain generated tags separated by whitespace.
-// Fall back to the multiline whitespace rules for free-form text between tags.
+// The reference removes whitespace bounded by tag or line edges, then
+// collapses runs of two or more characters. ECMAScript multiline anchors
+// can match between the CR and LF of a single line ending.
 func conditionalContent(b *strings.Builder, s string) {
-	start := 0
-	for i := 0; i < len(s); {
-		if !htmlSpace(s[i]) {
-			i++
-			continue
-		}
-		j := i + 1
-		for j < len(s) && htmlSpace(s[j]) {
-			j++
-		}
-		if (i == 0 || s[i-1] == '>') && (j == len(s) || s[j] == '<') {
-			b.WriteString(s[start:i])
-			start = j
-		} else if strings.IndexByte(s[i:j], '\n') >= 0 {
-			b.WriteString(spaces.ReplaceAllString(gapSpace.ReplaceAllString(s[start:], "$1$2"), " "))
+	for len(s) > 0 {
+		i := strings.IndexFunc(s, jswhite.Is)
+		if i < 0 {
+			b.WriteString(s)
 			return
-		} else if j-i > 1 {
-			b.WriteString(s[start:i])
-			b.WriteByte(' ')
-			start = j
 		}
-		i = j
+		b.WriteString(s[:i])
+		rest := strings.TrimLeftFunc(s[i:], jswhite.Is)
+		gap := s[i : len(s)-len(rest)]
+		left, right := i == 0 || s[i-1] == '>', len(rest) == 0 || rest[0] == '<'
+		const breaks = "\r\n\u2028\u2029"
+		lo, hi := 0, len(gap)
+		if !left {
+			if j := strings.IndexAny(gap, breaks); j >= 0 {
+				_, width := utf8.DecodeRuneInString(gap[j:])
+				lo = j + width
+			} else {
+				lo = len(gap)
+			}
+		}
+		if !right {
+			hi = strings.LastIndexAny(gap, breaks)
+		}
+		if hi > lo {
+			gap = gap[:lo] + gap[hi:]
+		}
+		if len(gap) > 0 {
+			if _, n := utf8.DecodeRuneInString(gap); n < len(gap) {
+				b.WriteByte(' ')
+			} else {
+				b.WriteString(gap)
+			}
+		}
+		s = rest
 	}
-	b.WriteString(s[start:])
 }
 
 func outlook(s string) string {
@@ -492,4 +519,16 @@ func outlook(s string) string {
 	}
 	b.WriteString(s[last:])
 	return b.String()
+}
+func (a Attributes) asStyle(key, name string) string {
+	if v, ok := a[key]; ok {
+		return prop(name, v)
+	}
+	return ""
+}
+func optionalStyle(key, v string) string {
+	if v == "" {
+		return ""
+	}
+	return prop(key, v)
 }

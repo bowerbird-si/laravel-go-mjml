@@ -8,12 +8,18 @@ import (
 
 func (e *element) hero() string {
 	a := e.a
+	widthStyle := func(key, value string) string {
+		if e.index < 0 && value == "" {
+			return ""
+		}
+		return prop(key, value)
+	}
 	w := px(floatVal(e.width) - a.side("padding", "left") - a.side("padding", "right"))
 	img := "border:0;"
 	if h, ok := a["background-height"]; ok {
 		img += prop("height", h)
 	}
-	img += "mso-position-horizontal:center;position:absolute;top:0;width:" + cmp.Or(a["background-width"], e.width) + ";z-index:-3;"
+	img += "mso-position-horizontal:center;position:absolute;top:0;" + widthStyle("width", cmp.Or(a["background-width"], e.width)) + "z-index:-3;"
 	url := a["background-url"]
 	bg := a["background-color"]
 	if url != "" {
@@ -44,13 +50,17 @@ func (e *element) hero() string {
 	}
 	return `
       <!--[if mso | IE]>
-        <table align="center"` + table + attr("style", prop("width", e.width)) + attr("width", num(intVal(e.width))) + ` >
+        <table
+           align="center"` + table + attr("style", widthStyle("width", e.width)) + attr("width", num(intVal(e.width))) + `
+        >
           <tr>
-            <td style="line-height:0;font-size:0;mso-line-height-rule:exactly;">
-              <v:image` + attr("style", img) + a.as("background-url", "src") + ` xmlns:v="urn:schemas-microsoft-com:vml" />
+            <td  style="line-height:0;font-size:0;mso-line-height-rule:exactly;">
+              <v:image
+                ` + attr("style", img) + a.as("background-url", "src") + ` xmlns:v="urn:schemas-microsoft-com:vml"
+              />
       <![endif]-->
       <div
-        ` + a.attrs("align css-class") + attr("style", "margin:0 auto;max-width:"+e.width+";") + `
+        ` + a.attrs("align css-class") + attr("style", "margin:0 auto;"+widthStyle("max-width", e.width)) + `
       >
         <table
           ` + table + ` style="width:100%;"
@@ -82,7 +92,9 @@ func (e *element) heroContent(w string) string {
 	div += "margin:0px auto;" + a.style("width") + pad
 	return `
       <!--[if mso | IE]>
-        <table` + a.attrs("align") + ` border="0" cellpadding="0" cellspacing="0"` + attr("style", prop("width", w)) + attr("width", num(intVal(w))) + ` >
+        <table
+          ` + a.attrs("align") + ` border="0" cellpadding="0" cellspacing="0"` + attr("style", prop("width", w)) + attr("width", num(intVal(w))) + `
+        >
           <tr>
             <td ` + attr("style", bg+pad) + `>
       <![endif]-->

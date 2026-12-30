@@ -2,12 +2,23 @@
 package mjml
 
 import (
+	"errors"
 	"maps"
 	"strings"
+
+	"github.com/bowerbird-si/laravel-go-mjml/internal/jswhite"
 )
 
 // Font maps a family to its stylesheet URL. Order determines import order.
 type Font struct{ Name, URL string }
+
+func isHeadComponent(tag string) bool {
+	switch tag {
+	case "mj-head", "mj-attributes", "mj-html-attributes", "mj-title", "mj-preview", "mj-breakpoint", "mj-font", "mj-style":
+		return true
+	}
+	return false
+}
 
 func (r *renderer) header(root *Node) {
 	if r.Fonts == nil {
@@ -54,7 +65,7 @@ func (r *renderer) header(root *Node) {
 		case "mj-breakpoint":
 			r.bp = a["width"]
 		case "mj-raw":
-			r.raw = append(r.raw, strings.TrimSpace(n.Content))
+			r.raw = append(r.raw, jswhite.Trim(n.Content))
 		case "mj-font":
 			r.fonts.set(a["name"], a["href"])
 		case "mj-style":
@@ -62,6 +73,22 @@ func (r *renderer) header(root *Node) {
 				r.inline = append(r.inline, n.Content)
 			} else {
 				r.css = append(r.css, n.Content)
+			}
+		case "mj-column", "mj-group":
+			r.err = errors.New("addMediaQuery is not a function")
+			return
+		case "mj-image", "mj-navbar", "mj-accordion":
+			r.err = errors.New("component.context.addHeadStyle is not a function")
+			return
+		case "mj-carousel":
+			r.err = errors.New("component.context.addComponentHeadSyle is not a function")
+			return
+		default:
+			if !isHeadComponent(n.Tag) {
+				if c := r.element(n, ""); c != nil {
+					c.index = -1
+					r.raw = append(r.raw, c.render())
+				}
 			}
 		case "mj-attributes":
 			for _, child := range n.Children {
@@ -138,14 +165,20 @@ func (r *renderer) fontTags(content string) string {
 	var families strings.Builder
 	// Only style fragments containing a family can trigger an import. Avoid
 	// allocating a lower-case copy of the complete body and a slice of fields.
-	for chunk := range strings.SplitSeq(content, `"`) {
+	_, quoted, _ := strings.Cut(content, `"`)
+	for {
+		chunk, rest, found := strings.Cut(quoted, `"`)
+		if !found {
+			break
+		}
+		quoted = rest
 		for len(chunk) >= len("font-family:") {
 			i := strings.IndexByte(chunk, ':')
 			if i < 0 {
 				break
 			}
 			if i >= 11 && strings.EqualFold(chunk[i-11:i], "font-family") {
-				families.WriteString(strings.ToLower(chunk[i-11:]))
+				families.WriteString(strings.ToLower(chunk[i+1:]))
 				families.WriteByte('\n')
 				break
 			}

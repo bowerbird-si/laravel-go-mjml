@@ -3,6 +3,7 @@ package mjml
 
 import (
 	"cmp"
+	"errors"
 	"strconv"
 	"strings"
 )
@@ -140,6 +141,10 @@ func (e *element) carousel() string {
 		if c == nil {
 			continue
 		}
+		if c.Tag != "mj-carousel-image" {
+			e.err = errors.New("component.renderRadio is not a function")
+			return ""
+		}
 		b := c.a
 		for _, key := range []string{"tb-border", "tb-border-radius", "border-radius"} {
 			if _, ok := c.specified[key]; !ok {
@@ -180,6 +185,9 @@ func (e *element) carousel() string {
 			return ""
 		}
 	}
+	if n > 0 && fallback == "" {
+		fallback = "\n    <!--[if mso]><![endif]-->\n  "
+	}
 	controls := func(direction, src string) string {
 		var labels strings.Builder
 		for i := range n {
@@ -196,4 +204,22 @@ func (e *element) carousel() string {
 	return `
       
     <!--[if !mso]><!--><div class="mj-carousel" >` + radios.String() + "<div" + attr("class", "mj-carousel-content "+base+"-content") + ` style="display:table;width:100%;table-layout:fixed;text-align:center;font-size:0px;" >` + thumbs.String() + `<table style="caption-side:top;display:table-caption;table-layout:fixed;width:100%;" border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation" class="mj-carousel-main" ><tbody><tr>` + controls("previous", a["left-icon"]) + `<td style="padding:0px;" ><div class="mj-carousel-images" >` + images.String() + "</div></td>" + controls("next", a["right-icon"]) + "</tr></tbody></table></div></div><!--<![endif]-->\n  \n      " + fallback + "\n    "
+}
+
+// A carousel image can also be rendered independently in soft and skip mode.
+func (e *element) carouselImage() string {
+	a := e.a
+	style := a.style("border-radius") + "display:block;" + optionalStyle("width", e.width) + "max-width:100%;height:auto;"
+	image := "\n      <img\n        " + a.attrs("title src alt") + attr("style", style) + attr("width", num(intVal(e.width))) + " border=\"0\" />\n    "
+	if a["href"] != "" {
+		image = "<a " + a.attrs("href rel") + " target=\"_blank\">" + image + "</a>"
+	}
+	hide, index := "display:none;mso-hide:all;", strconv.Itoa(e.index+1)
+	if e.index == 0 {
+		hide = ""
+	}
+	if e.index < 0 {
+		index = "NaN"
+	}
+	return "\n      <div\n        " + attr("class", "mj-carousel-image mj-carousel-image-"+index+" "+a["css-class"]) + attr("style", hide) + "\n      >\n        " + image + "\n      </div>\n    "
 }

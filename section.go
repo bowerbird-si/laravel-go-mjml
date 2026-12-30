@@ -23,9 +23,17 @@ func (e *element) section() string {
 			margin = prop("margin-top", e.gap)
 		}
 	}
+	outlookWidth := e.width
+	maxWidth := prop("max-width", e.width)
+	if e.index < 0 {
+		outlookWidth = "undefined"
+		maxWidth = ""
+	}
 	before := `
       <!--[if mso | IE]>
-      <table align="center" border="0" cellpadding="0" cellspacing="0"` + attr("class", suffix(a["css-class"])) + ` role="presentation"` + attr("style", prop("width", e.width)+top) + attr("width", num(intVal(e.width))) + bg + ` >
+      <table
+         align="center" border="0" cellpadding="0" cellspacing="0"` + attr("class", suffix(a["css-class"])) + ` role="presentation"` + attr("style", prop("width", outlookWidth)+top) + attr("width", num(intVal(e.width))) + bg + `
+      >
         <tr>
           <td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;">
       <![endif]-->
@@ -46,7 +54,13 @@ func (e *element) section() string {
 		inner = `<div  style="line-height:0;font-size:0;">`
 		closeDiv = "</div>"
 		if url != "" {
-			value := strings.TrimSpace(color + " url('" + url + "') " + x + " " + y + " / " + a["background-size"] + " " + a["background-repeat"])
+			value := "url('" + url + "') " + x + " " + y + " / " + a["background-size"]
+			if color != "" {
+				value = color + " " + value
+			}
+			if repeat := a["background-repeat"]; repeat != "" {
+				value += " " + repeat
+			}
 			background = prop("background", value) + prop("background-position", x+" "+y) + a.style("background-repeat background-size")
 		}
 	}
@@ -54,7 +68,7 @@ func (e *element) section() string {
 	if full {
 		divClass, tableBG, local = "", "", ""
 	}
-	div := local + "margin:0px auto;max-width:" + e.width + ";" + a.style("border-radius")
+	div := local + "margin:0px auto;" + maxWidth + a.style("border-radius")
 	ts := local + "width:100%;"
 	if a["border-radius"] != "" {
 		ts += "border-collapse:separate;"

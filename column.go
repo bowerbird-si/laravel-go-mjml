@@ -163,7 +163,7 @@ func (e *element) column() string {
 		children := e.children(width, func(c *element) string {
 			return `
               <!--[if mso | IE]>
-              <td` + attr("style", c.a.style("align vertical-align")+prop("width", groupPixel(c.pixels()))) + ` >
+              <td` + attr("style", c.a.style("align vertical-align")+prop("width", e.groupChildWidth(c))) + ` >
               <![endif]-->
                 ` + c.render() + `
               <!--[if mso | IE]>
@@ -266,4 +266,18 @@ func groupPixel(n float64) string {
 		return "NaNNaNpx"
 	}
 	return px(n)
+}
+
+func (e *element) groupChildWidth(c *element) string {
+	if c.Tag == "mj-column" || c.Tag == "mj-group" {
+		return groupPixel(c.pixels())
+	}
+	if w := c.a["width"]; w != "" {
+		v, u := widthOf(w)
+		if u == "%" {
+			return "NaNpx"
+		}
+		return num(v) + u
+	}
+	return px(intVal(e.width) / float64(e.count))
 }

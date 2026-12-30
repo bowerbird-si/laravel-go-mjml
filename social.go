@@ -30,7 +30,9 @@ func (e *element) social() string {
 	return `
       
      <!--[if mso | IE]>
-      <table` + at + ` >
+      <table
+        ` + at + `
+      >
         <tr>
       <![endif]-->
       ` + e.children(e.width, func(c *element) string {

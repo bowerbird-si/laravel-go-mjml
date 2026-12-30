@@ -29,6 +29,8 @@ func (e *element) passAttributes(c *element) {
 		if _, ok := c.specified[k]; !ok {
 			if v, ok := e.a[k]; ok {
 				c.a[k] = v
+			} else if e.Tag == "mj-accordion-element" {
+				delete(c.a, k)
 			}
 		}
 	}
@@ -74,7 +76,9 @@ func (e *element) accordion() string {
              class="mj-accordion-element"` + attr("style", "font-size:13px;"+a.style("font-family")) + `
           >
             
-    <!--[if !mso | IE]><!--><input class="mj-accordion-checkbox" type="checkbox" style="display:none;" /><!--<![endif]-->
+    <!--[if !mso | IE]><!-->` + "\n    \n" + `              <input
+                 class="mj-accordion-checkbox" type="checkbox" style="display:none;"
+              />` + "\n            \n" + `    <!--<![endif]-->
   
             <div>
               ` + children + `
@@ -114,12 +118,13 @@ func (e *element) accordion() string {
       </td>
     `
 	if title {
-		ico := "padding:16px;" + bg + prop("vertical-align", a["icon-align"])
+		ico := "padding:16px;" + bg + a.asStyle("icon-align", "vertical-align")
 		img := func(k, cl string) string {
-			return "<img" + attr("src", a["icon-"+k+"-url"]) + attr("alt", a["icon-"+k+"-alt"]) + attr("class", "mj-accordion-"+cl) + attr("style", "display:none;width:"+a["icon-width"]+";height:"+a["icon-height"]+";") + " />"
+			return "\n        <img\n          " + a.as("icon-"+k+"-url", "src") + a.as("icon-"+k+"-alt", "alt") + attr("class", "mj-accordion-"+cl) + attr("style", "display:none;"+a.asStyle("icon-width", "width")+a.asStyle("icon-height", "height")) + "\n        />"
 		}
 		icons := `
-    <!--[if !mso | IE]><!--><td class="mj-accordion-ico"` + attr("style", ico) + " >" + img("wrapped", "more") + img("unwrapped", "less") + "</td><!--<![endif]-->\n  "
+    <!--[if !mso | IE]><!-->` + "\n    \n" + `      <td
+         class="mj-accordion-ico"` + attr("style", ico) + "\n      >" + img("wrapped", "more") + img("unwrapped", "less") + "\n      </td>\n    \n    <!--<![endif]-->\n  "
 		if a["icon-position"] == "right" {
 			content += "\n" + icons
 		} else {
@@ -163,7 +168,7 @@ func (e *element) navbar() string {
 		if base := a["navbarBaseUrl"]; base != "" {
 			href = attr("href", base+a["href"])
 		}
-		return "\n        " + cond("<td"+attr("style", pad)+attr("class", suffix(a["css-class"]))+" >") + `
+		return "\n        " + cond("\n          <td\n            "+attr("style", pad)+attr("class", suffix(a["css-class"]))+"\n          >\n        ") + `
         
       <a
         ` + attr("class", class) + href + a.attrs("rel target name") + attr("style", style) + `
@@ -171,7 +176,7 @@ func (e *element) navbar() string {
         ` + e.Content + `
       </a>
     
-        ` + cond("</td>") + "\n      "
+        ` + cond("\n          </td>\n        ") + "\n      "
 	}
 	e.styles.set(e.Tag, strings.ReplaceAll(navbarCSS, "{{breakpoint}}", lower(e.bp)))
 	menu := ""
