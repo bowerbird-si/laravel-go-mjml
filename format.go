@@ -24,12 +24,8 @@ var ignoreMarker = regexp.MustCompile(`<!--\s*htmlmin:ignore\s*-->`)
 var ignorePair = regexp.MustCompile(`(?s)<!--\s*htmlmin:ignore\s*-->(.*?)<!--\s*htmlmin:ignore\s*-->`)
 var cssContext = regexp.MustCompile(`(?s)style="([^"]*)"|<style\b[^>]*>(.*?)</style\s*>`)
 var cssCombinator = regexp.MustCompile(`\s*([+~>])\s*`)
-var cssPunctuation = regexp.MustCompile(`\s*([{};])\s*`)
-var emptyDeclaration = regexp.MustCompile(`(^|;)[a-zA-Z-]+:(;|$)`)
 var cssImportant = regexp.MustCompile(`\s*!important`)
-var mediaCondition = regexp.MustCompile(`\([^()]*\)`)
 var cssComma = regexp.MustCompile(`,\s*`)
-var cssColon = regexp.MustCompile(`:\s+`)
 var ws = regexp.MustCompile(`\s+`)
 
 func enabled(b *bool) bool { return b == nil || *b }
@@ -91,48 +87,6 @@ func (o Options) checkTemplate(s string) error {
 	}
 	return nil
 }
-func compactCSS(s string, inline bool) string {
-	s = strings.TrimSpace(cssComment.ReplaceAllString(s, ""))
-	if !inline {
-		s = cssPunctuation.ReplaceAllString(s, "$1")
-	}
-	if !inline && strings.Contains(s, "(") {
-		var out strings.Builder
-		last := 0
-		for _, pos := range mediaCondition.FindAllStringIndex(s, -1) {
-			out.WriteString(cssColon.ReplaceAllString(s[last:pos[0]], ":"))
-			out.WriteString(s[pos[0]:pos[1]])
-			last = pos[1]
-		}
-		out.WriteString(cssColon.ReplaceAllString(s[last:], ":"))
-		s = out.String()
-	} else {
-		s = cssColon.ReplaceAllString(s, ":")
-	}
-	s = cssImportant.ReplaceAllString(s, "!important")
-	s = strings.ReplaceAll(s, ";}", "}")
-	s = strings.ReplaceAll(s, "@goodbye{@gmail}", "")
-	s = strings.ReplaceAll(s, ", sans-serif", ",sans-serif")
-	if !inline {
-		trailing := strings.HasSuffix(s, ";")
-		s = compactRules(s)
-		if !trailing {
-			s = strings.TrimSuffix(s, ";")
-		}
-	}
-	if inline {
-		s = ws.ReplaceAllString(s, " ")
-		s = strings.ReplaceAll(s, "; ", ";")
-		s = strings.ReplaceAll(s, " / ", " /")
-		s = emptyDeclaration.ReplaceAllString(s, "$1")
-		s = emptyDeclaration.ReplaceAllString(s, "$1")
-		s = strings.TrimRight(s, ";")
-		s = strings.ReplaceAll(s, " :", ":")
-		s = strings.ReplaceAll(s, ", ", ",")
-	}
-	return s
-}
-
 func (o Options) format(s string) (string, error) {
 	var saved []string
 	prefix := "MJMLHTMLIGNORE"
@@ -194,10 +148,10 @@ func (o Options) format(s string) (string, error) {
 				}
 			case style:
 				if enabled(opts.MinifyCSS) {
-					if err := declarationError(v); err != nil {
+					v, err = minifyCSS(v, false)
+					if err != nil {
 						return "", err
 					}
-					v = compactCSS(v, false)
 				}
 			case enabled(opts.CollapseWhitespace) && !preformatted:
 				v = ws.ReplaceAllString(v, " ")
@@ -230,10 +184,10 @@ func (o Options) format(s string) (string, error) {
 		attrs := n.Attr[:0]
 		for _, a := range n.Attr {
 			if a.Key == "style" && enabled(opts.MinifyCSS) {
-				if err := declarationError("a{" + strings.ReplaceAll(a.Val, "&quot;", `"`) + "}"); err != nil {
+				a.Val, err = minifyCSS(strings.ReplaceAll(a.Val, "&quot;", `"`), true)
+				if err != nil {
 					return "", err
 				}
-				a.Val = compactCSS(strings.ReplaceAll(a.Val, "&quot;", `"`), true)
 			}
 			if a.Key == "checked" || a.Key == "disabled" || a.Key == "selected" || a.Key == "readonly" {
 				a.Val = ""

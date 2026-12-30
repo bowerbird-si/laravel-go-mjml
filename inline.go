@@ -214,8 +214,6 @@ func cssSplit(s string, sep byte) []string {
 	return append(result, s[start:])
 }
 
-var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
-
 func (r *renderer) rewrite(s string, xml bool) (string, error) {
 	var restore func(string) string
 	if !xml {
