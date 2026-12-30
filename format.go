@@ -131,7 +131,7 @@ func (o Options) format(s string) (string, error) {
 			pre, s = s[:i], s[i:]
 		}
 	}
-	list, err := parts(s, o.Limits.MaxDepth+256)
+	list, err := parts(s, o.Limits.htmlDepth())
 	if err != nil {
 		return "", err
 	}

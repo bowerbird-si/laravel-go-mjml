@@ -120,9 +120,15 @@ func (e *element) carousel() string {
 		e.err = ErrLimit
 		return ""
 	}
+	if !e.charge(n*n*16 + n*700) {
+		return ""
+	}
 	css := e.carouselStyle(id, n)
 	if len(css) > e.Limits.MaxOutput {
 		e.err = ErrLimit
+		return ""
+	}
+	if !e.charge(len(css)) {
 		return ""
 	}
 	e.individual = append(e.individual, css)

@@ -26,6 +26,7 @@ type Context struct {
 }
 
 type renderer struct {
+	work      int
 	selectors []rule
 	Options
 	title, preview, bp, lang, dir, before string
@@ -77,22 +78,9 @@ func (r *renderer) element(n *Node, parent string) *element {
 		return nil
 	}
 	a := Attributes{}
-	for _, set := range []Attributes{d.Defaults, r.defaults["mj-all"], r.defaults[n.Tag]} {
-		maps.Copy(a, set)
-	}
-	var css []string
-	for _, name := range strings.Split(n.Attributes["mj-class"], " ") {
-		values := r.classes[name]
-		maps.Copy(a, values)
-		if v := values["css-class"]; v != "" {
-			css = append(css, v)
-		}
-	}
-	if len(css) > 0 {
-		a["css-class"] = strings.Join(css, " ")
-	}
-	for _, name := range strings.Split(parent, " ") {
-		maps.Copy(a, r.inherited[name][n.Tag])
+	maps.Copy(a, d.Defaults)
+	if !r.overlay(a, r.defaults["mj-all"]) || !r.overlay(a, r.defaults[n.Tag]) || !r.classValues(a, n, parent) {
+		return nil
 	}
 	maps.Copy(a, n.Attributes)
 	if v, ok := a["mj-class"]; ok {
@@ -142,7 +130,7 @@ func (e *element) children(width string, wrap func(*element) string) string {
 		} else {
 			s = c.render()
 		}
-		if len(s) > e.Limits.MaxOutput-b.Len() {
+		if len(s) > e.Limits.MaxOutput-b.Len() || !e.charge(len(s)/16) {
 			e.err = ErrLimit
 			return ""
 		}
@@ -203,13 +191,18 @@ func Compile(source string, o Options) (Result, error) {
 	}
 	o.Limits = o.Limits.defaults()
 	r := &renderer{Options: o, bp: "480px", lang: cmp.Or(root.Attributes["lang"], "und"), dir: cmp.Or(root.Attributes["dir"], "auto"), desktop: root.Attributes["owa"] == "desktop", defaults: map[string]Attributes{}, classes: map[string]Attributes{}, inherited: map[string]map[string]Attributes{}}
+	r.work = max(1<<20, min(o.Limits.MaxOutput, 1<<29)*3)
 	r.header(root)
 	body := root.child("mj-body")
 	if body == nil {
 		//lint:ignore ST1005 Keep the exact upstream diagnostic.
 		return res, errors.New("Malformed MJML. Check that your structure is correct and enclosed in <mjml> tags.")
 	}
-	s := r.element(body, "").render()
+	entry := r.element(body, "")
+	if entry == nil {
+		return res, r.err
+	}
+	s := entry.render()
 	if r.err != nil {
 		return res, r.err
 	}
@@ -227,6 +220,9 @@ func Compile(source string, o Options) (Result, error) {
 		s = o.Skeleton(s)
 	} else {
 		s = r.skeleton(s)
+	}
+	if r.err != nil {
+		return res, r.err
 	}
 	if len(r.inline) > 0 || o.JuiceOptions.ExtraCSS != "" {
 		s, err = r.rewrite(s, false)

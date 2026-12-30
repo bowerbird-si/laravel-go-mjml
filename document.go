@@ -151,7 +151,10 @@ func (r *renderer) fontTags(content string) string {
 		}
 	}
 	for _, name := range r.fonts.keys {
-		if !strings.Contains(families.String(), strings.ToLower(name)) {
+		if !r.charge(families.Len() / 4) {
+			return ""
+		}
+		if name == "" || !strings.Contains(families.String(), strings.ToLower(name)) {
 			continue
 		}
 		url := r.fonts.values[name]

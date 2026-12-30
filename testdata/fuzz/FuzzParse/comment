@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<mjml><mj-body><mj-raw><!--a--></mj-raw></mj-body></mjml>")

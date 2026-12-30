@@ -101,3 +101,37 @@ func TestIncludeBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPartialLimits(t *testing.T) {
+	defaults := Limits{}.defaults()
+	for _, one := range []Limits{{MaxInput: 1}, {MaxOutput: 1}, {MaxDepth: 1}, {MaxElements: 1}, {MaxIncludes: 1}, {MaxIncludeDepth: 1}} {
+		got := one.defaults()
+		for i := range reflect.TypeFor[Limits]().NumField() {
+			want := reflect.ValueOf(defaults).Field(i).Int()
+			if reflect.ValueOf(one).Field(i).Int() > 0 {
+				want = 1
+			}
+			if reflect.ValueOf(got).Field(i).Int() != want {
+				t.Fatal(got)
+			}
+		}
+	}
+}
+func TestPartialBytes(t *testing.T) {
+	src := `<mjml><mj-body><mj-include path="a"/></mj-body></mjml>`
+	o := Options{Partials: map[string]string{"a": "<mj-section/>"}}
+	o.Limits.MaxInput = len(src) + len(o.Partials["a"])
+	if _, _, err := Parse(src, o); err != nil {
+		t.Fatal(err)
+	}
+	o.Limits.MaxInput--
+	if _, _, err := Parse(src, o); !errors.Is(err, ErrLimit) {
+		t.Fatal(err)
+	}
+}
+func TestExpansionBudget(t *testing.T) {
+	src := `<mjml><mj-head><mj-attributes><mj-class name="a" css-class="` + strings.Repeat("x", 8192) + `"/></mj-attributes></mj-head><mj-body><mj-section mj-class="` + strings.Repeat("a ", 1024) + `"/></mj-body></mjml>`
+	if _, err := Compile(src, Options{Limits: Limits{MaxOutput: 32768}}); !errors.Is(err, ErrLimit) {
+		t.Fatal(err)
+	}
+}

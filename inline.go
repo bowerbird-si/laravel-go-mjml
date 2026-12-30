@@ -42,7 +42,7 @@ func parts(s string, limit int) ([]htmlPart, error) {
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, _ := z.TagName()
 			n := &html.Node{Type: html.ElementNode, Data: string(name)}
-			a, keys := attributes(raw[len(name)+1 : len(raw)-1])
+			a, keys := tagAttributes(raw)
 			for _, k := range keys {
 				n.Attr = append(n.Attr, html.Attribute{Key: k, Val: a[k]})
 			}
@@ -71,6 +71,9 @@ func parts(s string, limit int) ([]htmlPart, error) {
 			}
 		case html.TextToken:
 			parent.AppendChild(&html.Node{Type: html.TextNode, Data: raw})
+		}
+		if len(list) >= 500000 {
+			return nil, ErrLimit
 		}
 		list = append(list, p)
 	}
@@ -270,7 +273,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			}
 		}
 	}
-	list, err := parts(s, r.Limits.MaxDepth+256)
+	list, err := parts(s, r.Limits.htmlDepth())
 	if err != nil {
 		return "", err
 	}
@@ -295,8 +298,14 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			if !rule.selector.Match(n) {
 				continue
 			}
+			if !r.charge(len(rule.declarations)) {
+				return "", ErrLimit
+			}
 			if xml {
 				for _, a := range rule.attrs {
+					if !r.charge(len(a.Key) + len(a.Val)) {
+						return "", ErrLimit
+					}
 					setAttr(n, a.Key, a.Val)
 				}
 			} else {

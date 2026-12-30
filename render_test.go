@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,5 +106,33 @@ func TestStrictMessage(t *testing.T) {
 	_, err := Compile("<mjml><mj-body><unknown/></mj-body></mjml>", Options{ValidationLevel: "strict", ActualPath: "/input.mjml"})
 	if err == nil || err.Error() != "ValidationError: \n Line 1 of /input.mjml (unknown) — Element unknown doesn't exist or is not registered" {
 		t.Fatal(err)
+	}
+}
+
+func FuzzFormatting(f *testing.F) {
+	f.Add("p {color: red}", "<p>Text</p>")
+	f.Fuzz(func(t *testing.T, css, content string) {
+		src := `<mjml><mj-head><mj-style inline="inline">` + css + `</mj-style></mj-head><mj-body><mj-raw>` + content + `</mj-raw></mj-body></mjml>`
+		_, _ = Compile(src, Options{Minify: true, SanitizeStyles: true})
+	})
+}
+
+func TestUnnamedFont(t *testing.T) {
+	r, err := Compile(`<mjml><mj-head><mj-font href="value"/></mj-head><mj-body/></mjml>`, Options{})
+	if err != nil || strings.Contains(r.HTML, `href="value"`) {
+		t.Fatal("unexpected stylesheet", err)
+	}
+}
+
+func BenchmarkSections(b *testing.B) {
+	for _, n := range []int{64, 128, 256} {
+		source := "<mjml><mj-body>" + strings.Repeat("<mj-section><mj-column><mj-text>Text</mj-text></mj-column></mj-section>", n) + "</mj-body></mjml>"
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := Compile(source, Options{}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

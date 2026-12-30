@@ -51,6 +51,9 @@ func (e *element) accordion() string {
 		children := e.children(e.width, nil)
 		missing := func(tag string) string {
 			c := e.element(&Node{Tag: tag}, "")
+			if c == nil {
+				return ""
+			}
 			e.passAttributes(c)
 			return c.accordion()
 		}

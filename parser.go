@@ -198,7 +198,7 @@ func (p *parser) document(src, file string, depth int) (*Node, error) {
 				}
 				continue
 			}
-			a, order := attributes(raw[1+len(tag) : len(raw)-1])
+			a, order := tagAttributes(raw)
 			if tag == "mj-include" {
 				if parent != nil && (p.Loader != nil || p.Partials != nil) {
 					if err := p.include(a, file, depth+len(stack), root, parent.node, &css); err != nil {
@@ -385,4 +385,13 @@ func (p *parser) include(a Attributes, file string, depth int, root, parent *Nod
 		dest.Children = append(dest.Children, h.Children...)
 	}
 	return nil
+}
+
+// The tokenizer can replace bytes in tag names. Locate the attribute list
+// in the original spelling, independently of the normalized name.
+func tagAttributes(raw string) (Attributes, []string) {
+	if i := strings.IndexAny(raw, " \t\r\n\f"); i >= 0 && i < len(raw)-1 {
+		return attributes(raw[i : len(raw)-1])
+	}
+	return Attributes{}, nil
 }
