@@ -356,6 +356,7 @@ func (r *renderer) rewrite(s string, xml bool) (string, error) {
 			for _, match := range matches {
 				for _, v := range cssSplit(match.declarations, ';') {
 					if strings.TrimSpace(v) != "" && !strings.Contains(v, ":") {
+						//lint:ignore ST1005 Match the upstream JavaScript exception verbatim.
 						return "", errors.New("Cannot read properties of undefined (reading 'indexOf')")
 					}
 				}
